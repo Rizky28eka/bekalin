@@ -3,3 +3,7 @@
 *.log
 
 .dev-db/
+
+# tangkapan layar mockup (dibuat ulang dengan SCREENSHOTS=1, lihat admin/e2e/screens.spec.ts)
+docs/screenshots/
+docs/screenshots.zip

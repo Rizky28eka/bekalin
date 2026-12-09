@@ -95,6 +95,16 @@ code { font-size: 0.85em; background: var(--surface-2); padding: 1px 6px; border
 .sidebar nav a:hover { background: rgba(255, 255, 255, 0.18); }
 .sidebar nav a.router-link-exact-active, .sidebar nav a[aria-current='page'] { background: #fff; color: #17323a; }
 .sidebar-foot { padding: 12px; border-top: 1px solid rgba(255, 255, 255, 0.35); }
+/* Layar pendek: padatkan menu agar semua item muat tanpa menggulir; sisanya tetap bisa digulir. */
+@media (min-width: 761px) and (max-height: 1000px) {
+  .sidebar { padding: 16px 12px; }
+  .brand { padding-bottom: 6px; font-size: 1.25rem; }
+  .nav-group { margin: 8px 12px 2px; }
+  .sidebar nav a { padding: 7px 12px; margin: 1px 0; }
+  .sidebar-foot { padding: 8px 10px; }
+  .sidebar-foot .theme-btn { padding: 4px 10px; margin-bottom: 4px; }
+  .sidebar-foot .who { margin: 0 0 2px; }
+}
 .who { margin: 0 0 8px; font-weight: 600; }
 .role { font-weight: 400; font-size: 0.8rem; opacity: 0.9; margin-left: 4px; }
 .signout { all: unset; cursor: pointer; display: inline-flex; gap: 8px; align-items: center; padding: 6px 8px; border-radius: 8px; }
