@@ -24,7 +24,7 @@ export const routes = [
   { path: '/:rest(.*)*', redirect: '/' },
 ]
 
-export function makeRouter(history: RouterHistory = createWebHistory()) {
+export function makeRouter(history: RouterHistory = createWebHistory(import.meta.env.BASE_URL)) {
   const router = createRouter({ history, routes })
   router.beforeEach(async (to) => {
     if (!session.ready) await loadSession()

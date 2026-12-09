@@ -325,6 +325,10 @@ Tes backend membuat ulang skema di database `bekalin_test` (isi `TEST_DATABASE_U
 
 Bangun panel dengan `npm run build` dan sajikan `admin/dist` sebagai berkas statis dari origin yang sama dengan API (cookie sesi `SameSite=Strict`); jalankan API di belakang reverse proxy dengan PostgreSQL dan, nanti, Redis. Kontainerisasi dibuat manual di VPS dan bukan bagian repositori ini.
 
+## Pemasangan
+
+Pemasangan tanpa Docker (nginx, PostgreSQL, systemd, Let's Encrypt, cadangan harian) dan landing publik ber-SEO ada di `deploy/` dan `landing/`; lihat `docs/PILOT.md`. Panel dilayani di `/panel/` dan tidak pernah diindeks.
+
 ## Penulis
 
 **Rizky Eka Haryadi**  

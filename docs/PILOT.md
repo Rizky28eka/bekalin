@@ -15,69 +15,47 @@ memutuskan apakah pilot boleh dimulai. Tulisan ini untuk orang yang memasang dan
 | Akun WhatsApp Business Platform (Meta) | nomor, token, app secret, dan templat yang disetujui |
 | Rekening untuk menerima transfer | tujuan transfer yang ditampilkan ke pelanggan |
 
-## 2. Pasang
+## 2. Pasang di server
+
+Cara cepat (Ubuntu/Debian, sebagai root, tanpa Docker): dari komputer pengembang,
 
 ```bash
-git clone https://github.com/Rizky28eka/bekalin.git && cd bekalin
-cd backend && uv venv .venv && VIRTUAL_ENV=.venv uv sync --active
-cd ../admin && npm ci && npm run build        # hasil di admin/dist, dilayani sebagai berkas statis
+DEPLOY_HOST=root@179.67.230.109 ./deploy/deploy.sh
+ssh root@179.67.230.109 'bash /opt/bekalin/deploy/create-owner.sh'   # kata sandi pemilik diminta lewat prompt
 ```
 
-Buat `backend/.env` (jangan di-commit) dari `backend/.env.example`, lalu isi **setidaknya**:
+`deploy.sh` membangun panel (`npm run build:prod`, basis `/panel/`), mengirim kode, lalu menjalankan
+`install-server.sh` di server. Skrip itu idempotent (aman diulang) dan melakukan:
 
-```ini
-ENVIRONMENT=production
-DATABASE_URL=postgresql+psycopg://bekalin:KATA_SANDI_DB@127.0.0.1:5432/bekalin
-SESSION_SECRET=<hasil: openssl rand -hex 32>
-COOKIE_SECURE=true
-TIMEZONE=Asia/Jakarta
-CUTOFF_TIME=18:00
-SCHEDULER_ENABLED=true            # hanya SATU proses API yang perlu menyalakannya, tetapi aman bila lebih
-ADMIN_TOPUP_LIMIT=500000
+1. memasang nginx, PostgreSQL, Python, dan certbot;
+2. membuat pengguna sistem `bekalin`, database `bekalin`, dan `/etc/bekalin/env` dengan rahasia acak
+   (`SESSION_SECRET`, kata sandi database) yang tidak pernah ditampilkan atau di-commit;
+3. memasang dependensi dari `deploy/requirements.txt` (versi terkunci) dan menjalankan migrasi;
+4. memasang layanan systemd `bekalin` (uvicorn di 127.0.0.1:8000) dan konfigurasi nginx;
+5. meminta sertifikat HTTPS Let's Encrypt bila DNS `bekalin.hellobolo.id` sudah menunjuk ke server;
+6. memasang cadangan harian `pg_dump` ke `/var/backups/bekalin` (14 hari terakhir).
 
-WHATSAPP_ENABLED=true
-WHATSAPP_VERIFY_TOKEN=<teks acak buatan Anda, dipakai saat mendaftarkan webhook>
-WHATSAPP_APP_SECRET=<dari Meta>
-WHATSAPP_TOKEN=<token akses permanen dari Meta>
-WHATSAPP_PHONE_NUMBER_ID=<dari Meta>
-WHATSAPP_TEMPLATE_NAME=bekalin_notifikasi
-WHATSAPP_TEMPLATE_LANGUAGE=id
+WhatsApp dan pembayaran **mati** di `/etc/bekalin/env` sampai Anda mengisinya (bagian 3 dan 4). Untuk
+mengubah, sunting berkas itu lalu `systemctl restart bekalin`; aplikasi menolak mulai bila sebagian terisi.
 
-PAYMENT_ENABLED=true
-PAYMENT_WEBHOOK_SECRET=<openssl rand -hex 24>
-PAYMENT_INSTRUCTIONS=BCA 1234567890 a.n. Nama Usaha
-FAILED_DELIVERY_RULE=refund       # atau charge
-```
+Tata letak situs: landing publik di `https://bekalin.hellobolo.id/`, panel di `/panel/`, API di `/api/`,
+webhook di `/webhooks/`. Endpoint pengembangan (`/dev/*`) mati (404) di produksi.
 
-Aplikasi **menolak mulai** bila SESSION_SECRET lemah, cookie tidak aman, atau kredensial WhatsApp atau
-pembayaran yang dinyalakan belum lengkap. Pesannya menyebut apa yang kurang.
+Pasang manual (tanpa skrip): buat `/etc/bekalin/env` dari `backend/.env.example` dengan
+`ENVIRONMENT=production`, `SESSION_SECRET=$(openssl rand -hex 32)`, `COOKIE_SECURE=true`, dan
+`DATABASE_URL`; jalankan `alembic upgrade head`; lalu pakai `deploy/bekalin.service` dan
+`deploy/nginx-bekalin.conf` sebagai acuan.
 
-Migrasi database lalu pemilik pertama (kata sandi diminta lewat prompt):
+## SEO
 
-```bash
-cd backend && .venv/bin/python -m alembic upgrade head
-.venv/bin/python -m bekalin_api.create_user --username <nama> --role owner
-```
-
-Jalankan API sebagai layanan systemd, dan layani `admin/dist` dengan nginx (atau server web lain) sambil
-meneruskan `/api` dan `/webhooks` ke API:
-
-```ini
-# /etc/systemd/system/bekalin.service
-[Service]
-WorkingDirectory=/opt/bekalin/backend
-ExecStart=/opt/bekalin/backend/.venv/bin/uvicorn bekalin_api.main:app --host 127.0.0.1 --port 8000
-Restart=always
-User=bekalin
-```
-
-```nginx
-location /api/      { proxy_pass http://127.0.0.1:8000; }
-location /webhooks/ { proxy_pass http://127.0.0.1:8000; }
-location /          { root /opt/bekalin/admin/dist; try_files $uri /index.html; }
-```
-
-Endpoint pengembangan (`/dev/*`) otomatis mati (404) di luar `ENVIRONMENT=development`.
+- Landing publik (`landing/`): judul dan deskripsi dalam batas hasil pencarian, satu `h1`, `lang="id"`,
+  canonical, Open Graph dan Twitter card dengan gambar `og.png`, data terstruktur JSON-LD
+  (SoftwareApplication, Organization, WebSite, FAQPage yang cocok dengan FAQ yang tampil), `robots.txt`,
+  `sitemap.xml`, dan favicon.
+- Panel, API, dan webhook **tidak diindeks**: `noindex` di `admin/index.html`, header `X-Robots-Tag` dari
+  nginx, dan `Disallow` di `robots.txt`.
+- Dijaga tes otomatis (`admin/src/landing.seo.test.ts`). Setelah situs hidup, daftarkan
+  `https://bekalin.hellobolo.id/sitemap.xml` di Google Search Console; itu butuh akun Anda.
 
 ## 3. Pasang WhatsApp
 

@@ -325,6 +325,10 @@ The backend tests recreate the schema in the `bekalin_test` database (set `TEST_
 
 Build the panel with `npm run build` and serve `admin/dist` as static files from the same origin as the API (the session cookie is `SameSite=Strict`); run the API behind a reverse proxy with PostgreSQL and, later, Redis. Containerisation is done by hand on the VPS and is not part of this repository.
 
+## Deploying
+
+A no-Docker deployment (nginx, PostgreSQL, systemd, Let's Encrypt, daily backups) and a public landing page with SEO are in `deploy/` and `landing/`; see `docs/PILOT.md`. The panel is served under `/panel/` and is never indexed.
+
 ## Author
 
 **Rizky Eka Haryadi**  

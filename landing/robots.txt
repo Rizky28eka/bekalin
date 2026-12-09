@@ -1,0 +1,7 @@
+User-agent: *
+Allow: /
+Disallow: /panel/
+Disallow: /api/
+Disallow: /webhooks/
+
+Sitemap: https://bekalin.hellobolo.id/sitemap.xml
