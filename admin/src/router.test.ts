@@ -28,6 +28,10 @@ describe('penjaga rute', () => {
     mockFetch({ 'GET /auth/me': user('owner') })
     expect(await go('/audit')).toBe('audit')
   })
+  it('admin dialihkan dari halaman pengguna ke dasbor', async () => {
+    mockFetch({ 'GET /auth/me': user('admin') })
+    expect(await go('/pengguna')).toBe('dashboard')
+  })
   it('admin dialihkan dari log audit ke dasbor', async () => {
     mockFetch({ 'GET /auth/me': user('admin') })
     expect(await go('/audit')).toBe('dashboard')

@@ -14,6 +14,7 @@ export const routes = [
   { path: '/bahan', name: 'ingredients', component: () => import('./views/IngredientsView.vue'), meta: { kitchen: true } },
   { path: '/pembayaran', name: 'payments', component: () => import('./views/PaymentsView.vue') },
   { path: '/paket', name: 'plans', component: () => import('./views/PlansView.vue') },
+  { path: '/pengguna', name: 'users', component: () => import('./views/UsersView.vue'), meta: { roles: ['owner'] } },
   { path: '/audit', name: 'audit', component: () => import('./views/AuditView.vue'), meta: { roles: ['owner'] } },
   { path: '/tanpa-akses', name: 'no-access', component: () => import('./views/NoAccessView.vue'), meta: { anyUser: true } },
   { path: '/:rest(.*)*', redirect: '/' },

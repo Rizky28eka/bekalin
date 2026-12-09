@@ -38,6 +38,7 @@ async function signOut() {
           <RouterLink :to="{ name: 'plans' }"><AppIcon name="tag" /> Paket</RouterLink>
           <RouterLink :to="{ name: 'closures' }"><AppIcon name="calendar" /> Hari libur dapur</RouterLink>
         </template>
+        <RouterLink v-if="isOwner" :to="{ name: 'users' }"><AppIcon name="key" /> Pengguna</RouterLink>
         <RouterLink v-if="isOwner" :to="{ name: 'audit' }"><AppIcon name="list" /> Log audit</RouterLink>
       </nav>
       <div class="sidebar-foot">
