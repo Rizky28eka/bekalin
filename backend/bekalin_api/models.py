@@ -216,6 +216,7 @@ class ProductionRun(Base):
     delivery_date: Mapped[date] = mapped_column(Date, primary_key=True)
     plan_id: Mapped[int] = mapped_column(ForeignKey("plans.id"), primary_key=True)
     produced: Mapped[int] = mapped_column(Integer)
+    target: Mapped[int | None] = mapped_column(Integer)  # target perkiraan saat pertama dicatat
     recorded_by: Mapped[str] = mapped_column(String)
     recorded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 

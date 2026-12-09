@@ -9,6 +9,7 @@ from bekalin_api.config import get_settings
 from bekalin_api.kitchen import router as kitchen_router
 from bekalin_api.panel import router as panel_router
 from bekalin_api.payments_panel import router as payments_router
+from bekalin_api.reports_panel import router as reports_router
 from bekalin_api.scheduler import run_forever
 from bekalin_api.users_panel import router as users_router
 
@@ -31,6 +32,7 @@ app.include_router(panel_router)
 app.include_router(kitchen_router)
 app.include_router(payments_router)
 app.include_router(users_router)
+app.include_router(reports_router)
 
 
 @app.get("/health")

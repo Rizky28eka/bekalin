@@ -261,7 +261,13 @@ def record_production(
         else:
             ing.stock -= delta  # delta negatif mengembalikan stok
     if run is None:
-        session.add(ProductionRun(delivery_date=day, plan_id=plan.id, produced=produced, recorded_by=actor))
+        rows, _ = _plan_rows(session, day, _today(today))
+        target = next((r["target"] for r in rows if r["plan_id"] == plan.id), None)
+        session.add(
+            ProductionRun(
+                delivery_date=day, plan_id=plan.id, produced=produced, recorded_by=actor, target=target
+            )
+        )
     else:
         run.produced, run.recorded_by = produced, actor
     session.flush()

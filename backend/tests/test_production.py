@@ -206,3 +206,14 @@ def test_week_forecast_lists_each_day(session, kitchen):
     week = production.week(session, DAY - timedelta(days=1), days=3)
     assert [d["date"] for d in week] == [DAY - timedelta(days=1), DAY, DAY + timedelta(days=1)]
     assert week[1]["plans"][0]["committed"] == 4
+
+
+def test_first_recording_keeps_the_forecast_target_for_reports(session, kitchen):
+    from bekalin_api.models import ProductionRun
+
+    sarapan = kitchen[0]
+    add_order(session, kitchen, DAY, 8)
+    production.record_production(session, DAY, sarapan, 6, actor="juru", today=DAY)
+    production.record_production(session, DAY, sarapan, 7, actor="juru", today=DAY)
+    run = session.get(ProductionRun, (DAY, sarapan.id))
+    assert run.produced == 7 and run.target == 8  # target tidak ikut berubah saat dicatat ulang
