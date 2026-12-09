@@ -184,7 +184,7 @@ Nama usaha, logo, dan warna aksen; paket, menu, harga, dan daftar alergen; jam b
 
 ## Status
 
-Fase 1 dan Fase 2 (langganan, lewati, dan jeda) sudah dikerjakan beserta panel admin, dicakup 168 tes backend dan 38 tes panel:
+Fase 1 sampai 3 (inti, langganan dan jeda, produksi dan peramalan) sudah dikerjakan beserta panel admin, dicakup 196 tes backend dan 50 tes panel:
 
 **Backend**
 - Skema PostgreSQL dengan migrasi Alembic; buku besar hanya bisa ditambah dan diseimbangkan saat commit oleh trigger database, bukan hanya oleh kode aplikasi.
@@ -201,14 +201,21 @@ Fase 1 dan Fase 2 (langganan, lewati, dan jeda) sudah dikerjakan beserta panel a
 - Hari libur dapur: pemilik menutup satu hari, pesanan belum bayar hari itu dibatalkan, yang sudah ditagih dikembalikan penuh, pesanan langganan tidak dibuat untuk hari itu, dan setiap pelanggan terdampak menerima pesan WhatsApp berisi alasan dan pengembalian. Membuka kembali memulihkan pesanan langganan.
 - Penjadwal di dalam proses API (idempoten, aman dengan beberapa proses) menjaga jendela 7 hari tetap terisi; panel juga bisa memicunya.
 
+**Produksi dan peramalan** (Fase 3)
+- Bahan (satuan `g`, `ml`, atau `pcs`, pemasok, stok) dan resep per paket: takaran per porsi ditambah persentase susut. Takaran berupa bilangan bulat dalam satuan bahan, sehingga tidak ada pembulatan ganda.
+- Perkiraan porsi per paket dan hari: pesanan yang sudah pasti ditambah rata-rata berbobot (bobot 4, 3, 2, 1) pemesan langsung (bukan dari langganan) pada hari yang sama di empat pekan terakhir, dengan rentang dari yang terendah sampai tertinggi dari pekan-pekan itu. Hari dapur tutup tidak ikut dihitung, dan pesanan langganan tidak pernah dihitung sebagai pemesan langsung, sehingga tidak terhitung dua kali.
+- Margin aman per paket (dibulatkan ke atas). Pemilik bisa menimpa angka hari mana pun dengan alasan yang dicatat; koreksi tidak bisa di bawah pesanan yang sudah pasti, yang selalu dimasak.
+- Lembar produksi harian: perkiraan, target, dan yang benar-benar dimasak, kebutuhan bahan (termasuk susut) terhadap stok, dan daftar belanja per pemasok yang bisa disalin sebagai teks. Mencatat hasil masak memotong stok; bila stok kurang, stok dibatasi nol dan jumlah yang kurang dilaporkan serta diaudit. Mencatat ulang hanya menyesuaikan selisihnya.
+- Hitung ulang stok oleh pemilik atau juru masak selalu disertai alasan dan diaudit.
+
 **Panel admin** (`admin/`, Vue 3)
-- Dasbor (porsi besok dan grafik 7 hari, jumlah pelanggan, total saldo, batas jam berikutnya, percakapan yang menunggu manusia, langganan aktif dan dijeda), pelanggan dengan pencarian dan halaman detail (saldo, buku besar, pesanan), formulir top-up dengan langkah konfirmasi dan kunci idempotensi yang aman diulang, pesanan per hari dan status dengan penjalanan batas jam yang dikonfirmasi, percakapan yang diserahkan, langganan (jeda, lanjut, berhenti, dan ubah, dengan konfirmasi), hari libur dapur (pemilik menutup dan membuka, admin melihat), paket (pemilik mengubah, admin hanya melihat), dan log audit khusus pemilik.
+- Dasbor (porsi besok dan grafik 7 hari, jumlah pelanggan, total saldo, batas jam berikutnya, percakapan yang menunggu manusia, langganan aktif dan dijeda), pelanggan dengan pencarian dan halaman detail (saldo, buku besar, pesanan), formulir top-up dengan langkah konfirmasi dan kunci idempotensi yang aman diulang, pesanan per hari dan status dengan penjalanan batas jam yang dikonfirmasi, percakapan yang diserahkan, langganan (jeda, lanjut, berhenti, dan ubah, dengan konfirmasi), hari libur dapur (pemilik menutup dan membuka, admin melihat), paket (pemilik mengubah, admin hanya melihat), produksi (perkiraan, koreksi pemilik, juru masak mencatat hasil, daftar belanja), bahan dan resep, dan log audit khusus pemilik.
 - Tema terang dan gelap, gaya fokus papan ketik, dan tata letak yang berfungsi di ponsel.
 - Aksi yang menyentuh uang selalu meminta konfirmasi, dan log audit mencatat siapa melakukan apa.
 
-**Peran di panel:** pemilik (semuanya) dan admin (pelanggan, top-up sampai `ADMIN_TOPUP_LIMIT`, pesanan, batas jam, percakapan; paket hanya baca; tanpa log audit). Peran juru masak dan kurir bisa masuk tetapi belum punya halaman.
+**Peran di panel:** pemilik (semuanya) dan admin (pelanggan, top-up sampai `ADMIN_TOPUP_LIMIT`, pesanan, batas jam, percakapan; paket, resep, dan perkiraan 7 hari hanya baca; tanpa log audit). Juru masak hanya melihat lembar produksi dan bahan, mencatat hasil dan stok, dan tidak mendapat data pelanggan, saldo, atau pendapatan (ditegakkan oleh API, dan menu panel hanya menampilkan halaman dapur). Peran kurir bisa masuk tetapi belum punya halaman.
 
-Belum ada: adaptor penyedia pembayaran, pembedaan paket mingguan dan bulanan (langganan sementara berupa pola hari), pencocokan alergi dan aturan minimum pesanan, pesan templat pengingat dan saldo rendah serta jendela 24 jam WhatsApp, peramalan produksi dan lembar produksi juru masak, rute kurir, voucher, layar manajemen pengguna (pengguna dibuat dari baris perintah), Redis dan Dramatiq (pembuatan pesanan berjalan di proses API, dan batas jam masih dijalankan dari panel), dan pengujian dengan nomor WhatsApp sungguhan. Panel diperiksa manual di browser terhadap API lokal; belum ada tes browser otomatis.
+Belum ada: adaptor penyedia pembayaran, pembedaan paket mingguan dan bulanan (langganan sementara berupa pola hari), pencocokan alergi dan aturan minimum pesanan, pesan templat pengingat dan saldo rendah serta jendela 24 jam WhatsApp, penanda alergi dan varian di lembar produksi, laporan akurasi perkiraan dan sisa masakan, rute kurir, voucher, layar manajemen pengguna (pengguna dibuat dari baris perintah), Redis dan Dramatiq (pembuatan pesanan berjalan di proses API, dan batas jam masih dijalankan dari panel), dan pengujian dengan nomor WhatsApp sungguhan. Panel diperiksa manual di browser terhadap API lokal; belum ada tes browser otomatis.
 
 ## Memulai
 

@@ -184,7 +184,7 @@ Business name, logo and accent colour; plans, menus, prices and allergen lists; 
 
 ## Status
 
-Phase 1 and Phase 2 (subscriptions, skip and pause) are implemented, with the admin panel, and covered by 168 backend tests and 38 panel tests:
+Phases 1 to 3 (core, subscriptions and pause, production and forecasting) are implemented, with the admin panel, and covered by 196 backend tests and 50 panel tests:
 
 **Backend**
 - PostgreSQL schema with Alembic migrations; the ledger is append-only and balanced at commit by database triggers, not only by application code.
@@ -201,14 +201,21 @@ Phase 1 and Phase 2 (subscriptions, skip and pause) are implemented, with the ad
 - Kitchen closures: the owner closes a day, unpaid orders for it are cancelled, charged ones are refunded in full, subscription orders are not generated for it, and every affected customer gets a WhatsApp message with the reason and any refund. Reopening restores the subscription orders.
 - An in-process scheduler (idempotent, safe with several API processes) keeps the 7-day window filled; the panel can also trigger it.
 
+**Production and forecasting** (Phase 3)
+- Ingredients (unit `g`, `ml` or `pcs`, supplier, stock) and a recipe per plan: quantity per portion plus a waste percentage. Quantities are whole numbers in the ingredient's unit, so nothing is rounded twice.
+- A portion forecast per plan and day: committed orders plus a weighted average (weights 4, 3, 2, 1) of walk-up orders (not from subscriptions) on the same weekday over the last four weeks, with a range from the lowest to the highest of those weeks. Closed kitchen days are left out of the history, and subscription orders are never counted as walk-ups, so they are not counted twice.
+- A safety margin per plan (rounded up). The owner can override any day's number with a recorded reason; an override can never go below the committed orders, which are always cooked.
+- The production sheet for a day: forecast, target and what was actually cooked, the ingredient needs (waste included) against stock, and a shopping list grouped by supplier that can be copied as text. Recording what was cooked deducts stock; if stock is short it is clamped to zero and the missing amounts are reported and audited. Re-recording only adjusts the difference.
+- Stock counts by the owner or the cook always carry a reason and are audited.
+
 **Admin panel** (`admin/`, Vue 3)
-- Dashboard (tomorrow's portions and a 7-day chart, customer count, total balances, next cut-off, conversations waiting for a human, active and paused subscriptions), customers with search and a detail page (balance, ledger, orders), a top-up form with a confirmation step and a retry-safe idempotency key, orders by day and status with a confirmed cut-off run, handed-over conversations, subscriptions (pause, resume, stop and edit, with confirmation), kitchen closures (owner closes and reopens, admin reads), plans (owner edits, admin reads), and an owner-only audit log.
+- Dashboard (tomorrow's portions and a 7-day chart, customer count, total balances, next cut-off, conversations waiting for a human, active and paused subscriptions), customers with search and a detail page (balance, ledger, orders), a top-up form with a confirmation step and a retry-safe idempotency key, orders by day and status with a confirmed cut-off run, handed-over conversations, subscriptions (pause, resume, stop and edit, with confirmation), kitchen closures (owner closes and reopens, admin reads), plans (owner edits, admin reads), production (forecast, owner overrides, the cook records output, shopping list), ingredients and recipes, and an owner-only audit log.
 - Light and dark themes, keyboard-focus styles, and a layout that works on a phone.
 - Money-affecting actions always ask for confirmation, and the audit log records who did what.
 
-**Roles in the panel:** owner (everything) and admin (customers, top-ups up to `ADMIN_TOPUP_LIMIT`, orders, cut-off, conversations; read-only plans; no audit log). The cook and courier roles can sign in but have no pages yet.
+**Roles in the panel:** owner (everything) and admin (customers, top-ups up to `ADMIN_TOPUP_LIMIT`, orders, cut-off, conversations; read-only plans, recipes and the 7-day forecast; no audit log). The cook sees only the production sheet and ingredients, records output and stock, and gets no customer, balance or revenue data (enforced by the API, and the panel menu shows only the kitchen pages). The courier role can sign in but has no pages yet.
 
-Not done yet: payment-provider adapter, a distinction between weekly and monthly plans (a subscription is a weekday pattern for now), allergy matching and minimum-order rules, reminder and low-balance template messages and the 24-hour WhatsApp window, production forecasting and the cook's production sheet, courier routes, vouchers, user management screens (users are created from the command line), Redis and Dramatiq (order generation runs in the API process, and the cut-off is still started from the panel), and any test against a real WhatsApp number. The panel was checked by hand in a browser against the local API; there are no automated browser tests yet.
+Not done yet: payment-provider adapter, a distinction between weekly and monthly plans (a subscription is a weekday pattern for now), allergy matching and minimum-order rules, reminder and low-balance template messages and the 24-hour WhatsApp window, allergy flags and variants on the production sheet, forecast accuracy and waste reports, courier routes, vouchers, user management screens (users are created from the command line), Redis and Dramatiq (order generation runs in the API process, and the cut-off is still started from the panel), and any test against a real WhatsApp number. The panel was checked by hand in a browser against the local API; there are no automated browser tests yet.
 
 ## Getting started
 
