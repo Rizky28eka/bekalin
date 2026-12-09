@@ -184,7 +184,7 @@ Business name, logo and accent colour; plans, menus, prices and allergen lists; 
 
 ## Status
 
-Phase 1 core and the first admin panel are implemented and covered by 98 backend tests and 26 panel tests:
+Phase 1 and Phase 2 (subscriptions, skip and pause) are implemented, with the admin panel, and covered by 168 backend tests and 38 panel tests:
 
 **Backend**
 - PostgreSQL schema with Alembic migrations; the ledger is append-only and balanced at commit by database triggers, not only by application code.
@@ -194,14 +194,21 @@ Phase 1 core and the first admin panel are implemented and covered by 98 backend
 - A WhatsApp Cloud API adapter (webhook handshake, signature check, redelivery de-duplication, send) that is off by default, and a development simulator.
 - Real panel login: scrypt password hashes, signed `HttpOnly` `SameSite=Strict` session cookie, a required request header against cross-site requests, lock-out after five failed logins, session revocation on logout, and roles enforced on the server. The first owner is created from the command line, so there is no chicken-and-egg problem on a new install.
 
+**Subscriptions, skip and pause** (Phase 2)
+- A customer subscribes in chat (`BUAT LANGGANAN`): plan, delivery weekdays (`senin-jumat`, `sen,rab,jum`, `setiap hari`) and portions per day. The system creates the daily orders 7 days ahead, so the customer can still see and skip each one before its cut-off. Payment stays per day from the prepaid balance at the cut-off, so no pro-rata is needed: a day that is not delivered is never charged.
+- `SKIP BESOK` skips one day and is remembered (it is not re-created). `JEDA` pauses until a date (that day is delivered again) or without an end date; `LANJUT` resumes in one message; `BERHENTI LANGGANAN` stops for good. Pause and stop ask for confirmation, and nothing already past its cut-off is changed or cancelled.
+- A change to quantity, days or plan applies from the next cut-off; days already charged keep their old values.
+- Kitchen closures: the owner closes a day, unpaid orders for it are cancelled, charged ones are refunded in full, subscription orders are not generated for it, and every affected customer gets a WhatsApp message with the reason and any refund. Reopening restores the subscription orders.
+- An in-process scheduler (idempotent, safe with several API processes) keeps the 7-day window filled; the panel can also trigger it.
+
 **Admin panel** (`admin/`, Vue 3)
-- Dashboard (tomorrow's portions and a 7-day chart, customer count, total balances, next cut-off, conversations waiting for a human), customers with search and a detail page (balance, ledger, orders), a top-up form with a confirmation step and a retry-safe idempotency key, orders by day and status with a confirmed cut-off run, handed-over conversations, plans (owner edits, admin reads), and an owner-only audit log.
+- Dashboard (tomorrow's portions and a 7-day chart, customer count, total balances, next cut-off, conversations waiting for a human, active and paused subscriptions), customers with search and a detail page (balance, ledger, orders), a top-up form with a confirmation step and a retry-safe idempotency key, orders by day and status with a confirmed cut-off run, handed-over conversations, subscriptions (pause, resume, stop and edit, with confirmation), kitchen closures (owner closes and reopens, admin reads), plans (owner edits, admin reads), and an owner-only audit log.
 - Light and dark themes, keyboard-focus styles, and a layout that works on a phone.
 - Money-affecting actions always ask for confirmation, and the audit log records who did what.
 
 **Roles in the panel:** owner (everything) and admin (customers, top-ups up to `ADMIN_TOPUP_LIMIT`, orders, cut-off, conversations; read-only plans; no audit log). The cook and courier roles can sign in but have no pages yet.
 
-Not done yet: payment-provider adapter, subscriptions, pause and resume, production forecasting and the cook's production sheet, courier routes, vouchers, user management screens (users are created from the command line), Redis and Dramatiq jobs (the cut-off is started from the panel for now), and any test against a real WhatsApp number. The panel was checked by hand in a browser against the local API; there are no automated browser tests yet.
+Not done yet: payment-provider adapter, a distinction between weekly and monthly plans (a subscription is a weekday pattern for now), allergy matching and minimum-order rules, reminder and low-balance template messages and the 24-hour WhatsApp window, production forecasting and the cook's production sheet, courier routes, vouchers, user management screens (users are created from the command line), Redis and Dramatiq (order generation runs in the API process, and the cut-off is still started from the panel), and any test against a real WhatsApp number. The panel was checked by hand in a browser against the local API; there are no automated browser tests yet.
 
 ## Getting started
 

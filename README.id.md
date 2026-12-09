@@ -184,7 +184,7 @@ Nama usaha, logo, dan warna aksen; paket, menu, harga, dan daftar alergen; jam b
 
 ## Status
 
-Inti Fase 1 dan panel admin pertama sudah dikerjakan, dicakup 98 tes backend dan 26 tes panel:
+Fase 1 dan Fase 2 (langganan, lewati, dan jeda) sudah dikerjakan beserta panel admin, dicakup 168 tes backend dan 38 tes panel:
 
 **Backend**
 - Skema PostgreSQL dengan migrasi Alembic; buku besar hanya bisa ditambah dan diseimbangkan saat commit oleh trigger database, bukan hanya oleh kode aplikasi.
@@ -194,14 +194,21 @@ Inti Fase 1 dan panel admin pertama sudah dikerjakan, dicakup 98 tes backend dan
 - Adaptor WhatsApp Cloud API (jabat tangan webhook, cek tanda tangan, de-duplikasi kiriman ulang, kirim) yang mati secara bawaan, dan simulator untuk pengembangan.
 - Login panel sungguhan: hash kata sandi scrypt, cookie sesi bertanda tangan `HttpOnly` `SameSite=Strict`, header permintaan wajib terhadap permintaan lintas situs, penguncian setelah lima kali gagal login, pencabutan sesi saat keluar, dan peran yang ditegakkan di server. Pemilik pertama dibuat dari baris perintah, sehingga instalasi baru tidak buntu.
 
+**Langganan, lewati, dan jeda** (Fase 2)
+- Pelanggan berlangganan lewat chat (`BUAT LANGGANAN`): paket, hari kirim (`senin-jumat`, `sen,rab,jum`, `setiap hari`), dan porsi per hari. Sistem membuat pesanan harian 7 hari ke depan, sehingga pelanggan masih sempat melihat dan melewati tiap pesanan sebelum batas jamnya. Pembayaran tetap per hari dari saldo prabayar saat batas jam, jadi prorata tidak diperlukan: hari yang tidak dikirim tidak pernah ditagih.
+- `SKIP BESOK` melewati satu hari dan diingat (tidak dibuat ulang). `JEDA` menjeda sampai tanggal tertentu (hari itu dikirim lagi) atau tanpa batas; `LANJUT` melanjutkan dengan satu pesan; `BERHENTI LANGGANAN` berhenti permanen. Jeda dan berhenti meminta konfirmasi, dan apa pun yang batas jamnya sudah lewat tidak diubah atau dibatalkan.
+- Perubahan jumlah, hari, atau paket berlaku mulai batas jam berikutnya; hari yang sudah ditagih tetap dengan nilai lamanya.
+- Hari libur dapur: pemilik menutup satu hari, pesanan belum bayar hari itu dibatalkan, yang sudah ditagih dikembalikan penuh, pesanan langganan tidak dibuat untuk hari itu, dan setiap pelanggan terdampak menerima pesan WhatsApp berisi alasan dan pengembalian. Membuka kembali memulihkan pesanan langganan.
+- Penjadwal di dalam proses API (idempoten, aman dengan beberapa proses) menjaga jendela 7 hari tetap terisi; panel juga bisa memicunya.
+
 **Panel admin** (`admin/`, Vue 3)
-- Dasbor (porsi besok dan grafik 7 hari, jumlah pelanggan, total saldo, batas jam berikutnya, percakapan yang menunggu manusia), pelanggan dengan pencarian dan halaman detail (saldo, buku besar, pesanan), formulir top-up dengan langkah konfirmasi dan kunci idempotensi yang aman diulang, pesanan per hari dan status dengan penjalanan batas jam yang dikonfirmasi, percakapan yang diserahkan, paket (pemilik mengubah, admin hanya melihat), dan log audit khusus pemilik.
+- Dasbor (porsi besok dan grafik 7 hari, jumlah pelanggan, total saldo, batas jam berikutnya, percakapan yang menunggu manusia, langganan aktif dan dijeda), pelanggan dengan pencarian dan halaman detail (saldo, buku besar, pesanan), formulir top-up dengan langkah konfirmasi dan kunci idempotensi yang aman diulang, pesanan per hari dan status dengan penjalanan batas jam yang dikonfirmasi, percakapan yang diserahkan, langganan (jeda, lanjut, berhenti, dan ubah, dengan konfirmasi), hari libur dapur (pemilik menutup dan membuka, admin melihat), paket (pemilik mengubah, admin hanya melihat), dan log audit khusus pemilik.
 - Tema terang dan gelap, gaya fokus papan ketik, dan tata letak yang berfungsi di ponsel.
 - Aksi yang menyentuh uang selalu meminta konfirmasi, dan log audit mencatat siapa melakukan apa.
 
 **Peran di panel:** pemilik (semuanya) dan admin (pelanggan, top-up sampai `ADMIN_TOPUP_LIMIT`, pesanan, batas jam, percakapan; paket hanya baca; tanpa log audit). Peran juru masak dan kurir bisa masuk tetapi belum punya halaman.
 
-Belum ada: adaptor penyedia pembayaran, langganan, jeda dan lanjut, peramalan produksi dan lembar produksi juru masak, rute kurir, voucher, layar manajemen pengguna (pengguna dibuat dari baris perintah), tugas Redis dan Dramatiq (batas jam sementara dijalankan dari panel), dan pengujian dengan nomor WhatsApp sungguhan. Panel diperiksa manual di browser terhadap API lokal; belum ada tes browser otomatis.
+Belum ada: adaptor penyedia pembayaran, pembedaan paket mingguan dan bulanan (langganan sementara berupa pola hari), pencocokan alergi dan aturan minimum pesanan, pesan templat pengingat dan saldo rendah serta jendela 24 jam WhatsApp, peramalan produksi dan lembar produksi juru masak, rute kurir, voucher, layar manajemen pengguna (pengguna dibuat dari baris perintah), Redis dan Dramatiq (pembuatan pesanan berjalan di proses API, dan batas jam masih dijalankan dari panel), dan pengujian dengan nomor WhatsApp sungguhan. Panel diperiksa manual di browser terhadap API lokal; belum ada tes browser otomatis.
 
 ## Memulai
 
