@@ -16,8 +16,12 @@ class Settings(BaseSettings):
     timezone: str = "Asia/Jakarta"
     cutoff_time: time = time(18, 0)
 
-    # Kunci API admin untuk fase 1 (login panel menyusul). Kosong = endpoint admin mati.
-    admin_api_key: str = ""
+    # Sesi panel admin: cookie bertanda tangan. Wajib diisi (acak, panjang) di luar development.
+    session_secret: str = ""
+    session_ttl_hours: int = 12
+    cookie_secure: bool = False  # isi true di belakang HTTPS
+    # Batas top-up per transaksi untuk peran admin; pemilik tidak dibatasi.
+    admin_topup_limit: int = 500_000
 
     # Adaptor WhatsApp: bisa dimatikan lewat konfigurasi. Simulator dipakai bila mati.
     whatsapp_enabled: bool = False
