@@ -12,7 +12,7 @@ from datetime import date, datetime
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from bekalin_api import ledger, orders
+from bekalin_api import ledger, orders, referrals
 from bekalin_api.config import Settings, get_settings
 from bekalin_api.models import (
     DELIVERY_STATUSES,
@@ -38,6 +38,7 @@ class Outcome:
     customer: Customer
     status: str
     refunded: int = 0
+    reward: referrals.Reward | None = None
 
 
 def route_sheet(session: Session, day: date) -> dict:
@@ -121,4 +122,7 @@ def record(
     else:
         existing.status, existing.reason, existing.recorded_by = status, reason, actor
     session.flush()
-    return Outcome(order, customer, status, refunded)
+    reward = None
+    if status in ("delivered", "neighbour"):
+        reward = referrals.reward_first_delivery(session, customer, now=now, settings=settings)
+    return Outcome(order, customer, status, refunded, reward)

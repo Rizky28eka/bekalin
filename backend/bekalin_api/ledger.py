@@ -10,7 +10,12 @@ from sqlalchemy.orm import Session
 
 from bekalin_api.models import Customer, LedgerAccount, LedgerEntry, LedgerTransaction
 
-SYSTEM_ACCOUNTS = {"revenue": "revenue", "gateway_clearing": "clearing", "adjustment": "adjustment"}
+SYSTEM_ACCOUNTS = {
+    "revenue": "revenue",
+    "gateway_clearing": "clearing",
+    "adjustment": "adjustment",
+    "promo": "promo",
+}
 
 
 class LedgerError(Exception):
@@ -191,6 +196,20 @@ def refund(
         session,
         "refund",
         [(acct, amount), (revenue, -amount)],
+        idempotency_key=idempotency_key,
+        reason=reason,
+    )
+
+
+def bonus(
+    session: Session, customer: Customer, amount: int, *, idempotency_key: str, reason: str
+) -> LedgerTransaction:
+    """Saldo gratis dari promo (bonus voucher, hadiah referral). Biayanya tercatat di akun `promo`."""
+    _positive(amount)
+    return post(
+        session,
+        "bonus",
+        [(customer_account(session, customer), amount), (get_account(session, "promo"), -amount)],
         idempotency_key=idempotency_key,
         reason=reason,
     )

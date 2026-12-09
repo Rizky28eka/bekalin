@@ -49,6 +49,11 @@ class Settings(BaseSettings):
     # Aturan pengiriman gagal: refund = pesanan dibatalkan dan dikembalikan penuh; charge = tetap ditagih.
     failed_delivery_rule: str = "refund"
 
+    # Referral: hadiah untuk pengajak (dan opsional untuk yang diajak) setelah pengiriman pertama berhasil.
+    referral_reward: int = 10_000
+    referral_referee_reward: int = 0
+    referral_max_per_referrer: int = 20
+
     # Pengingat: mulai sekian jam sebelum batas jam; saldo rendah dihitung untuk sekian hari ke depan.
     reminder_lead_hours: int = 2
     low_balance_days: int = 3

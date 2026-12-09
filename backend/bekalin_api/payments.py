@@ -17,9 +17,9 @@ from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from bekalin_api import ledger, orders
+from bekalin_api import ledger, orders, vouchers
 from bekalin_api.config import Settings, get_settings
-from bekalin_api.models import Customer, Payment
+from bekalin_api.models import Customer, Payment, Voucher
 
 
 class PaymentError(Exception):
@@ -39,6 +39,8 @@ class EventResult:
     payment: Payment
     customer: Customer | None
     amount: int
+    bonus: int = 0
+    bonus_note: str = ""
 
 
 def _rp(amount: int) -> str:
@@ -54,6 +56,7 @@ def create_request(
     *,
     now: datetime | None = None,
     settings: Settings | None = None,
+    voucher_code: str | None = None,
 ) -> Payment:
     settings = settings or get_settings()
     now = now or orders.now_local()
@@ -61,6 +64,13 @@ def create_request(
         raise PaymentError(
             f"nominal harus antara {_rp(settings.payment_min)} dan {_rp(settings.payment_max)}"
         )
+    voucher, bonus = None, 0
+    if voucher_code:
+        voucher = vouchers.find(session, voucher_code)
+        try:
+            bonus = vouchers.validate(session, voucher, customer, amount, now.date())
+        except vouchers.VoucherError as exc:
+            raise PaymentError(str(exc)) from exc
     reference = "BKL" + secrets.token_hex(4).upper()
     expires = now + timedelta(hours=settings.payment_ttl_hours)
     destination = settings.payment_instructions or "rekening yang diberikan admin"
@@ -68,9 +78,12 @@ def create_request(
         f"Transfer tepat {_rp(amount)} ke {destination} dengan kode {reference}. "
         f"Berlaku sampai {expires:%d/%m %H:%M}. Saldo bertambah otomatis setelah pembayaran terdeteksi."
     )
+    if voucher is not None:
+        text += f" Bonus {_rp(bonus)} dari voucher {voucher.code} ditambahkan bersama saldo."
+
     payment = Payment(
         reference=reference, customer_id=customer.id, amount=amount, status="pending",
-        instructions=text, expires_at=expires,
+        instructions=text, expires_at=expires, voucher_id=voucher.id if voucher else None,
     )  # fmt: skip
     session.add(payment)
     session.flush()
@@ -124,7 +137,15 @@ def handle_event(session: Session, event: PaymentEvent, *, now: datetime | None 
         )  # fmt: skip
         pending.status, pending.paid_at, pending.ledger_txn_id = "paid", now, txn.id
         session.flush()
-        return EventResult("credited", pending, customer, event.amount)
+        bonus, note = 0, ""
+        if pending.voucher_id is not None:
+            voucher = session.get(Voucher, pending.voucher_id)
+            try:
+                with session.begin_nested():
+                    bonus = vouchers.redeem(session, voucher, customer, pending, event.amount, now.date())
+            except vouchers.VoucherError as exc:
+                note = f"bonus voucher tidak diberikan: {exc}"
+        return EventResult("credited", pending, customer, event.amount, bonus, note)
 
     try:
         with session.begin_nested():

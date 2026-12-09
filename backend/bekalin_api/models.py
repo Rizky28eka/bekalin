@@ -33,6 +33,7 @@ class Customer(Base):
     opted_out_reminders: Mapped[bool] = mapped_column(Boolean, default=False)
     zone_id: Mapped[int | None] = mapped_column(ForeignKey("delivery_zones.id"))
     slot_id: Mapped[int | None] = mapped_column(ForeignKey("delivery_slots.id"))
+    referral_code: Mapped[str | None] = mapped_column(String, unique=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
@@ -248,6 +249,7 @@ class Payment(Base):
     note: Mapped[str | None] = mapped_column(Text)
     expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     paid_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    voucher_id: Mapped[int | None] = mapped_column(ForeignKey("vouchers.id"))
     ledger_txn_id: Mapped[int | None] = mapped_column(ForeignKey("ledger_transactions.id"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
@@ -280,3 +282,39 @@ class Delivery(Base):
     reason: Mapped[str | None] = mapped_column(Text)
     recorded_by: Mapped[str] = mapped_column(String)
     recorded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class Voucher(Base):
+    __tablename__ = "vouchers"
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    code: Mapped[str] = mapped_column(String, unique=True)
+    kind: Mapped[str] = mapped_column(String)  # fixed (rupiah) | percent
+    value: Mapped[int] = mapped_column(Integer)
+    max_bonus: Mapped[int | None] = mapped_column(BigInteger)
+    min_topup: Mapped[int] = mapped_column(BigInteger, default=0)
+    valid_from: Mapped[date | None] = mapped_column(Date)
+    valid_until: Mapped[date | None] = mapped_column(Date)
+    usage_cap: Mapped[int | None] = mapped_column(Integer)
+    active: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class VoucherRedemption(Base):
+    __tablename__ = "voucher_redemptions"
+
+    voucher_id: Mapped[int] = mapped_column(ForeignKey("vouchers.id"), primary_key=True)
+    customer_id: Mapped[int] = mapped_column(ForeignKey("customers.id"), primary_key=True)
+    payment_id: Mapped[int | None] = mapped_column(ForeignKey("payments.id"))
+    bonus: Mapped[int] = mapped_column(BigInteger)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class Referral(Base):
+    __tablename__ = "referrals"
+
+    referred_id: Mapped[int] = mapped_column(ForeignKey("customers.id"), primary_key=True)
+    referrer_id: Mapped[int] = mapped_column(ForeignKey("customers.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    rewarded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    reward: Mapped[int | None] = mapped_column(BigInteger)
