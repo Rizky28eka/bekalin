@@ -10,11 +10,12 @@ from sqlalchemy.orm import Session
 TEST_DB_URL = os.environ.get("TEST_DATABASE_URL", "postgresql+psycopg://bekalin@127.0.0.1:54329/bekalin_test")
 os.environ["DATABASE_URL"] = TEST_DB_URL
 os.environ.setdefault("SESSION_SECRET", "rahasia-sesi-untuk-tes-saja")
+os.environ.setdefault("SCHEDULER_ENABLED", "false")
 
 BACKEND = Path(__file__).resolve().parents[1]
 TABLES = (
-    "audit_log, inbound_messages, conversations, orders, ledger_entries, "
-    "ledger_transactions, ledger_accounts, plans, customers, users"
+    "audit_log, inbound_messages, conversations, orders, subscriptions, kitchen_closures, "
+    "ledger_entries, ledger_transactions, ledger_accounts, plans, customers, users"
 )
 
 

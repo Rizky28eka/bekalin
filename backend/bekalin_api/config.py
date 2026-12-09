@@ -16,6 +16,11 @@ class Settings(BaseSettings):
     timezone: str = "Asia/Jakarta"
     cutoff_time: time = time(18, 0)
 
+    # Pembuat pesanan langganan berkala di dalam proses API (idempoten, aman bila ada beberapa proses).
+    scheduler_enabled: bool = True
+    scheduler_interval_seconds: int = 900
+    generation_horizon_days: int = 7
+
     # Sesi panel admin: cookie bertanda tangan. Wajib diisi (acak, panjang) di luar development.
     session_secret: str = ""
     session_ttl_hours: int = 12
