@@ -6,7 +6,7 @@ import { MEAL_LABEL, rupiah } from '../format'
 import { session } from '../session'
 import { useLoad } from '../useLoad'
 
-interface Plan { id: number; code: string; name: string; meal_type: string; daily_price: number; active: boolean }
+interface Plan { id: number; code: string; name: string; meal_type: string; daily_price: number; active: boolean; weekly_discount_percent: number; monthly_discount_percent: number }
 
 const isOwner = computed(() => session.user?.role === 'owner')
 const { data, loading, error, reload } = useLoad(() => api.get<Plan[]>('/plans'))
@@ -24,16 +24,16 @@ async function create() {
   }
 }
 
-const edit = ref<{ plan: Plan; price: number | null; active: boolean } | null>(null)
+const edit = ref<{ plan: Plan; price: number | null; active: boolean; weekly: number; monthly: number } | null>(null)
 const busy = ref(false)
 function startEdit(plan: Plan) {
-  edit.value = { plan, price: plan.daily_price, active: plan.active }
+  edit.value = { plan, price: plan.daily_price, active: plan.active, weekly: plan.weekly_discount_percent ?? 0, monthly: plan.monthly_discount_percent ?? 0 }
 }
 async function save() {
   if (!edit.value) return
   busy.value = true
   try {
-    await api.patch(`/plans/${edit.value.plan.id}`, { daily_price: edit.value.price, active: edit.value.active })
+    await api.patch(`/plans/${edit.value.plan.id}`, { daily_price: edit.value.price, active: edit.value.active, weekly_discount_percent: edit.value.weekly, monthly_discount_percent: edit.value.monthly })
     edit.value = null
     await reload()
   } catch (e) {
@@ -76,6 +76,11 @@ async function save() {
   <ConfirmDialog v-if="edit" :title="`Ubah ${edit.plan.name}`" confirm-label="Simpan" :busy="busy" @confirm="save" @cancel="edit = null">
     <label for="eprice">Harga per porsi (Rp)</label>
     <input id="eprice" v-model.number="edit.price" type="number" min="1" step="1" />
+    <label for="ewk">Diskon langganan mingguan (%)</label>
+    <input id="ewk" v-model.number="edit.weekly" type="number" min="0" max="50" step="1" />
+    <label for="emo">Diskon langganan bulanan (%)</label>
+    <input id="emo" v-model.number="edit.monthly" type="number" min="0" max="50" step="1" />
+    <p class="muted">Diskon dikunci per masa langganan dan dibaca ulang saat masa diperpanjang. Pesanan yang sudah dibuat tidak berubah.</p>
     <label class="check"><input v-model="edit.active" type="checkbox" /> Aktif (bisa dipesan)</label>
   </ConfirmDialog>
 </template>

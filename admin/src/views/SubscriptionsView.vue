@@ -8,11 +8,26 @@ import { useLoad } from '../useLoad'
 interface Sub {
   id: number; customer: string; plan: string; weekdays: number[]; weekdays_label: string
   quantity: number; status: string; paused_until: string | null
+  term: string; term_label: string; term_end: string | null; auto_renew: boolean; discount_percent: number; unit_price: number
 }
 
 const status = ref('')
 const { data, loading, error, reload } = useLoad(() => api.get<Sub[]>(`/subscriptions${status.value ? `?status=${status.value}` : ''}`))
 watch(status, reload)
+
+async function toggleRenew(sub: Sub) {
+  problem.value = message.value = ''
+  busy.value = true
+  try {
+    await api.patch(`/subscriptions/${sub.id}`, { auto_renew: !sub.auto_renew })
+    message.value = sub.auto_renew ? 'Perpanjangan otomatis dimatikan; langganan berakhir di akhir masa.' : 'Perpanjangan otomatis dinyalakan.'
+    await reload()
+  } catch (e) {
+    problem.value = e instanceof ApiError ? e.message : 'Gagal menyimpan.'
+  } finally {
+    busy.value = false
+  }
+}
 
 const message = ref('')
 const problem = ref('')
@@ -95,10 +110,15 @@ const tomorrow = new Date(Date.now() + 86400000).toISOString().slice(0, 10)
   <p v-if="problem || error" class="error" role="alert">{{ problem || error }}</p>
   <section class="card table-card">
     <table>
-      <thead><tr><th>Pelanggan</th><th>Paket</th><th>Hari</th><th class="num">Porsi</th><th>Status</th><th></th></tr></thead>
+      <thead><tr><th>Pelanggan</th><th>Paket</th><th>Hari</th><th>Masa</th><th class="num">Porsi</th><th>Status</th><th></th></tr></thead>
       <tbody>
         <tr v-for="s in data ?? []" :key="s.id">
-          <td>{{ s.customer }}</td><td>{{ s.plan }}</td><td>{{ s.weekdays_label }}</td><td class="num">{{ s.quantity }}</td>
+          <td>{{ s.customer }}</td><td>{{ s.plan }}</td><td>{{ s.weekdays_label }}</td>
+          <td>
+            <template v-if="s.term === 'open'">Fleksibel</template>
+            <template v-else>{{ s.term_label }}, hemat {{ s.discount_percent }}%<br /><span class="muted small">sampai {{ s.term_end ? dateID(s.term_end) : '' }} · {{ s.auto_renew ? 'diperpanjang otomatis' : 'tidak diperpanjang' }}</span></template>
+          </td>
+          <td class="num">{{ s.quantity }}</td>
           <td>
             <span class="pill" :class="s.status === 'active' ? 's-confirmed' : s.status === 'paused' ? 's-placed' : 's-skipped'">{{ SUB_STATUS_LABEL[s.status] }}</span>
             <span v-if="s.status === 'paused'" class="muted small">{{ s.paused_until ? `sampai ${dateID(s.paused_until)}` : 'tanpa batas' }}</span>
@@ -107,12 +127,13 @@ const tomorrow = new Date(Date.now() + 86400000).toISOString().slice(0, 10)
             <template v-if="s.status !== 'stopped'">
               <button v-if="s.status === 'active'" type="button" class="btn ghost" @click="open('pause', s)">Jeda</button>
               <button v-else type="button" class="btn ghost" :disabled="busy" @click="resume(s)">Lanjutkan</button>
+              <button v-if="s.term !== 'open'" type="button" class="btn ghost" :disabled="busy" @click="toggleRenew(s)">{{ s.auto_renew ? 'Matikan perpanjangan' : 'Nyalakan perpanjangan' }}</button>
               <button type="button" class="btn ghost" @click="open('edit', s)">Ubah</button>
               <button type="button" class="btn ghost" @click="open('stop', s)">Berhenti</button>
             </template>
           </td>
         </tr>
-        <tr v-if="!loading && !(data ?? []).length"><td colspan="6" class="empty">Belum ada langganan. Pelanggan membuatnya lewat WhatsApp dengan mengetik BUAT LANGGANAN.</td></tr>
+        <tr v-if="!loading && !(data ?? []).length"><td colspan="7" class="empty">Belum ada langganan. Pelanggan membuatnya lewat WhatsApp dengan mengetik BUAT LANGGANAN.</td></tr>
       </tbody>
     </table>
   </section>

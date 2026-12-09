@@ -7,7 +7,8 @@ afterEach(() => vi.unstubAllGlobals())
 
 const sub = (over = {}) => ({
   id: 5, customer: 'Ani', plan: 'Sarapan Harian', weekdays: [1, 2, 3, 4, 5], weekdays_label: 'Senin sampai Jumat',
-  quantity: 2, status: 'active', paused_until: null, ...over,
+  quantity: 2, status: 'active', paused_until: null,
+  term: 'open', term_label: 'fleksibel', term_end: null as string | null, auto_renew: true, discount_percent: 0, unit_price: 15000, ...over,
 })
 
 async function open(routes: Parameters<typeof mockFetch>[0], subs = [sub()]) {
@@ -88,4 +89,23 @@ it('menampilkan alasan dari server saat aksi ditolak', async () => {
   await wrapper.find('button[data-confirm]').trigger('click')
   await flush()
   expect(wrapper.find('[role=alert]').text()).toContain('sudah berhenti')
+})
+
+const weekly = { term: 'weekly', term_label: 'mingguan', term_end: '2026-12-17', discount_percent: 5, unit_price: 14250 }
+
+it('menampilkan masa langganan, diskon, dan status perpanjangan', async () => {
+  const { wrapper } = await open({}, [sub(), sub({ id: 6, customer: 'Budi', ...weekly })])
+  const text = wrapper.text()
+  expect(text).toContain('Fleksibel')
+  expect(text).toContain('mingguan, hemat 5%')
+  expect(text).toContain('diperpanjang otomatis')
+})
+
+it('mematikan perpanjangan otomatis hanya untuk langganan bermasa', async () => {
+  const { wrapper, calls } = await open({ 'PATCH /subscriptions/6': { body: {} } }, [sub(), sub({ id: 6, customer: 'Budi', ...weekly })])
+  expect(wrapper.findAll('button').filter((b) => b.text().includes('perpanjangan'))).toHaveLength(1)
+  await buttonByText(wrapper, 'Matikan perpanjangan').trigger('click')
+  await flush()
+  expect(posts(calls)[0].body).toEqual({ auto_renew: false })
+  expect(wrapper.find('[role=status]').text()).toContain('berakhir di akhir masa')
 })
