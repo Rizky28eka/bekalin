@@ -184,7 +184,7 @@ Business name, logo and accent colour; plans, menus, prices and allergen lists; 
 
 ## Status
 
-Phases 1 to 3 (core, subscriptions and pause, production and forecasting) are implemented, with the admin panel, and covered by 252 backend tests and 62 panel tests:
+Phases 1 to 3 (core, subscriptions and pause, production and forecasting) are implemented, with the admin panel, and covered by 265 backend tests and 70 panel tests:
 
 **Backend**
 - PostgreSQL schema with Alembic migrations; the ledger is append-only and balanced at commit by database triggers, not only by application code.
@@ -231,14 +231,20 @@ Phases 1 to 3 (core, subscriptions and pause, production and forecasting) are im
 - Forecast accuracy: the forecast target is stored when output is first recorded, so each day can later be compared with what was actually sold (mean absolute error, bias towards cooking too much or too little, and a percentage).
 - Only confirmed (charged) orders count as sold. A CSV download of the daily table is available. There is no cost data in the system yet, so these are revenue and quantity reports, not profit; cohorts by first-order month and voucher cost are not built.
 
+**Delivery routes** (Phase 8)
+- Delivery zones and time slots, managed by the owner or admin; each customer is placed in a zone and slot (and an address) on their detail page.
+- The route sheet for a day lists every charged order grouped by slot, then zone, with name, address, phone link and what is in the box. The courier ticks each box as **delivered**, **left with a neighbour**, or **failed** (a reason is required).
+- A failed delivery follows the owner's rule `FAILED_DELIVERY_RULE`: `refund` (default) cancels the order and returns the full amount through the ledger, once; `charge` keeps it charged. The customer is told by message, and a failed result is final because money may already have moved. A delivered result can still be corrected to failed.
+- Orders that were not charged (released, skipped, cancelled) never appear on the route.
+
 **Admin panel** (`admin/`, Vue 3)
-- Dashboard (tomorrow's portions and a 7-day chart, customer count, total balances, next cut-off, conversations waiting for a human, active and paused subscriptions), customers with search and a detail page (balance, ledger, orders), a top-up form with a confirmation step and a retry-safe idempotency key, orders by day and status with a confirmed cut-off run, handed-over conversations, subscriptions (pause, resume, stop and edit, with confirmation), kitchen closures (owner closes and reopens, admin reads), plans (owner edits, admin reads), production (forecast, owner overrides, the cook records output, shopping list), ingredients and recipes, reports, users (owner only), and an owner-only audit log.
+- Dashboard (tomorrow's portions and a 7-day chart, customer count, total balances, next cut-off, conversations waiting for a human, active and paused subscriptions), customers with search and a detail page (balance, ledger, orders), a top-up form with a confirmation step and a retry-safe idempotency key, orders by day and status with a confirmed cut-off run, handed-over conversations, subscriptions (pause, resume, stop and edit, with confirmation), kitchen closures (owner closes and reopens, admin reads), plans (owner edits, admin reads), production (forecast, owner overrides, the cook records output, shopping list), ingredients and recipes, delivery route and zones, reports, users (owner only), and an owner-only audit log.
 - Light and dark themes, keyboard-focus styles, and a layout that works on a phone.
 - Money-affecting actions always ask for confirmation, and the audit log records who did what.
 
-**Roles in the panel:** owner (everything) and admin (customers, top-ups up to `ADMIN_TOPUP_LIMIT`, orders, cut-off, conversations; read-only plans, recipes and the 7-day forecast; no audit log). The cook sees only the production sheet and ingredients, records output and stock, and gets no customer, balance or revenue data (enforced by the API, and the panel menu shows only the kitchen pages). The courier role can sign in but has no pages yet.
+**Roles in the panel:** owner (everything) and admin (customers, top-ups up to `ADMIN_TOPUP_LIMIT`, orders, cut-off, conversations; read-only plans, recipes and the 7-day forecast; no audit log). The cook sees only the production sheet and ingredients, records output and stock, and gets no customer, balance or revenue data (enforced by the API, and the panel menu shows only the kitchen pages). The courier sees only the route sheet and records delivery results (the API gives them no customer list, balance, order or revenue data).
 
-Not done yet: a real payment-gateway mapping (virtual account, QRIS), a distinction between weekly and monthly plans (a subscription is a weekday pattern for now), allergy matching and minimum-order rules, delivery-notice messages, allergy flags and variants on the production sheet, courier routes, vouchers, Redis and Dramatiq (the scheduler runs in the API process), and any test against a real WhatsApp number. The panel was checked by hand in a browser against the local API; there are no automated browser tests yet.
+Not done yet: a real payment-gateway mapping (virtual account, QRIS), a distinction between weekly and monthly plans (a subscription is a weekday pattern for now), allergy matching and minimum-order rules, delivery-notice messages, allergy flags and variants on the production sheet, vouchers, Redis and Dramatiq (the scheduler runs in the API process), and any test against a real WhatsApp number. The panel was checked by hand in a browser against the local API; there are no automated browser tests yet.
 
 ## Getting started
 
