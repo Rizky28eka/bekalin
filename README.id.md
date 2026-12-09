@@ -184,7 +184,7 @@ Nama usaha, logo, dan warna aksen; paket, menu, harga, dan daftar alergen; jam b
 
 ## Status
 
-Fase 1 sampai 3 (inti, langganan dan jeda, produksi dan peramalan) sudah dikerjakan beserta panel admin, dicakup 313 tes backend, 77 tes unit panel, dan 9 tes browser:
+Fase 1 sampai 3 (inti, langganan dan jeda, produksi dan peramalan) sudah dikerjakan beserta panel admin, dicakup 329 tes backend, 79 tes unit panel, dan 9 tes browser:
 
 **Backend**
 - Skema PostgreSQL dengan migrasi Alembic; buku besar hanya bisa ditambah dan diseimbangkan saat commit oleh trigger database, bukan hanya oleh kode aplikasi.
@@ -252,6 +252,12 @@ Fase 1 sampai 3 (inti, langganan dan jeda, produksi dan peramalan) sudah dikerja
 - Lembar produksi merinci porsi per varian dan menghitung porsi untuk penerima beralergi per alergen, tanpa nama pelanggan. Bila resep berubah setelah pesanan dibuat dan kini bentrok dengan pesanan pelanggan beralergi, muncul peringatan berapa porsi yang harus dipisahkan dan dicek dengan admin.
 - Varian memakai resep dan harga paketnya; resep per varian belum dibuat.
 
+**Masa mingguan dan bulanan** (Fase 11)
+- Langganan bersifat fleksibel (tanpa masa, harga normal) atau bermasa mingguan (7 hari) atau bulanan (satu bulan kalender). Pemilik mengatur diskon mingguan dan bulanan per paket; chat menawarkan pilihan masa hanya untuk paket yang punya diskon.
+- Diskon dikunci per masa: pesanan untuk masa itu memakai harga diskon (dibulatkan ke bawah ke rupiah penuh), dan pesanan yang sudah dibuat tidak berubah saat pemilik mengubah diskon. Saat masa habis dan perpanjangan otomatis menyala, masa berikutnya mulai keesokan harinya dan membaca diskon paket saat itu; bila perpanjangan mati, pesanan berhenti di akhir masa dan langganan berakhir.
+- Ganti paket memakai diskon paket baru mulai batas jam berikutnya. Prorata tetap tidak diperlukan karena pembayaran per hari terkirim dari saldo prabayar.
+- Pesan konfirmasi menampilkan harga diskon, akhir masa, dan cara berhenti. Panel menampilkan masa, diskon, dan status perpanjangan, dan admin bisa mematikan perpanjangan otomatis.
+
 **Panel admin** (`admin/`, Vue 3)
 - Dasbor (porsi besok dan grafik 7 hari, jumlah pelanggan, total saldo, batas jam berikutnya, percakapan yang menunggu manusia, langganan aktif dan dijeda), pelanggan dengan pencarian dan halaman detail (saldo, buku besar, pesanan), formulir top-up dengan langkah konfirmasi dan kunci idempotensi yang aman diulang, pesanan per hari dan status dengan penjalanan batas jam yang dikonfirmasi, percakapan yang diserahkan, langganan (jeda, lanjut, berhenti, dan ubah, dengan konfirmasi), hari libur dapur (pemilik menutup dan membuka, admin melihat), paket (pemilik mengubah, admin hanya melihat), produksi (perkiraan, koreksi pemilik, juru masak mencatat hasil, daftar belanja), bahan dan resep, voucher dan referral, rute kirim dan zona, laporan, pengguna (khusus pemilik), dan log audit khusus pemilik.
 - Tema terang dan gelap, gaya fokus papan ketik, dan tata letak yang berfungsi di ponsel.
@@ -259,7 +265,7 @@ Fase 1 sampai 3 (inti, langganan dan jeda, produksi dan peramalan) sudah dikerja
 
 **Peran di panel:** pemilik (semuanya) dan admin (pelanggan, top-up sampai `ADMIN_TOPUP_LIMIT`, pesanan, batas jam, percakapan; paket, resep, dan perkiraan 7 hari hanya baca; tanpa log audit). Juru masak hanya melihat lembar produksi dan bahan, mencatat hasil dan stok, dan tidak mendapat data pelanggan, saldo, atau pendapatan (ditegakkan oleh API, dan menu panel hanya menampilkan halaman dapur). Kurir hanya melihat lembar rute dan mencatat hasil pengiriman (API tidak memberinya daftar pelanggan, saldo, pesanan, atau pendapatan).
 
-Belum ada: pemetaan gerbang pembayaran sungguhan (virtual account, QRIS), pembedaan paket mingguan dan bulanan (langganan sementara berupa pola hari), aturan minimum pesanan, pesan pemberitahuan pengiriman, resep per varian, poin, Redis dan Dramatiq (penjadwal berjalan di proses API), dan pengujian dengan nomor WhatsApp sungguhan. Tes browser (Playwright, Chrome sungguhan terhadap API sungguhan dan database sementara berakhiran `_e2e`) mencakup login, peran, isi saldo, koreksi produksi, rute kurir, dan laporan; layar lain diperiksa manual.
+Belum ada: pemetaan gerbang pembayaran sungguhan (virtual account, QRIS), pengingat berakhirnya masa langganan ke pelanggan, aturan minimum pesanan, pesan pemberitahuan pengiriman, resep per varian, poin, Redis dan Dramatiq (penjadwal berjalan di proses API), dan pengujian dengan nomor WhatsApp sungguhan. Tes browser (Playwright, Chrome sungguhan terhadap API sungguhan dan database sementara berakhiran `_e2e`) mencakup login, peran, isi saldo, koreksi produksi, rute kurir, dan laporan; layar lain diperiksa manual.
 
 ## Memulai
 

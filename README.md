@@ -184,7 +184,7 @@ Business name, logo and accent colour; plans, menus, prices and allergen lists; 
 
 ## Status
 
-Phases 1 to 3 (core, subscriptions and pause, production and forecasting) are implemented, with the admin panel, and covered by 313 backend tests, 77 panel unit tests and 9 browser tests:
+Phases 1 to 3 (core, subscriptions and pause, production and forecasting) are implemented, with the admin panel, and covered by 329 backend tests, 79 panel unit tests and 9 browser tests:
 
 **Backend**
 - PostgreSQL schema with Alembic migrations; the ledger is append-only and balanced at commit by database triggers, not only by application code.
@@ -252,6 +252,12 @@ Phases 1 to 3 (core, subscriptions and pause, production and forecasting) are im
 - The production sheet breaks portions down per variant and counts portions going to allergic recipients per allergen, with no customer names. If a recipe changes after orders were placed and now conflicts with an allergic customer's order, a warning shows how many portions to separate and check with the admin.
 - Variants share the plan's recipe and price; per-variant recipes are not built.
 
+**Weekly and monthly terms** (Phase 11)
+- A subscription is either flexible (no term, normal price) or has a weekly (7 days) or monthly (one calendar month) term. The owner sets a weekly and a monthly discount per plan; chat offers the term choice only for plans that have a discount.
+- The discount is locked per term: orders created for that term use the discounted price, rounded down to whole rupiah, and already-created orders never change when the owner edits the discount. When a term ends and auto-renew is on, the next term starts the day after and reads the plan's current discount; with auto-renew off, orders stop at the term end and the subscription ends.
+- A plan change applies the new plan's discount from the next cut-off. Pro-rata is still unnecessary because payment is per delivered day from the prepaid balance.
+- The confirmation message shows the discounted price, the term end and how to stop. The panel shows the term, the discount and the renewal state, and lets the admin switch auto-renew off.
+
 **Admin panel** (`admin/`, Vue 3)
 - Dashboard (tomorrow's portions and a 7-day chart, customer count, total balances, next cut-off, conversations waiting for a human, active and paused subscriptions), customers with search and a detail page (balance, ledger, orders), a top-up form with a confirmation step and a retry-safe idempotency key, orders by day and status with a confirmed cut-off run, handed-over conversations, subscriptions (pause, resume, stop and edit, with confirmation), kitchen closures (owner closes and reopens, admin reads), plans (owner edits, admin reads), production (forecast, owner overrides, the cook records output, shopping list), ingredients and recipes, vouchers and referrals, delivery route and zones, reports, users (owner only), and an owner-only audit log.
 - Light and dark themes, keyboard-focus styles, and a layout that works on a phone.
@@ -259,7 +265,7 @@ Phases 1 to 3 (core, subscriptions and pause, production and forecasting) are im
 
 **Roles in the panel:** owner (everything) and admin (customers, top-ups up to `ADMIN_TOPUP_LIMIT`, orders, cut-off, conversations; read-only plans, recipes and the 7-day forecast; no audit log). The cook sees only the production sheet and ingredients, records output and stock, and gets no customer, balance or revenue data (enforced by the API, and the panel menu shows only the kitchen pages). The courier sees only the route sheet and records delivery results (the API gives them no customer list, balance, order or revenue data).
 
-Not done yet: a real payment-gateway mapping (virtual account, QRIS), a distinction between weekly and monthly plans (a subscription is a weekday pattern for now), minimum-order rules, delivery-notice messages, per-variant recipes, points, Redis and Dramatiq (the scheduler runs in the API process), and any test against a real WhatsApp number. Browser tests (Playwright, real Chrome against a real API and a throwaway `_e2e` database) cover login, roles, top-up, production override, the courier route and reports; other screens were checked by hand.
+Not done yet: a real payment-gateway mapping (virtual account, QRIS), term-end reminders to the customer, minimum-order rules, delivery-notice messages, per-variant recipes, points, Redis and Dramatiq (the scheduler runs in the API process), and any test against a real WhatsApp number. Browser tests (Playwright, real Chrome against a real API and a throwaway `_e2e` database) cover login, roles, top-up, production override, the courier route and reports; other screens were checked by hand.
 
 ## Getting started
 
