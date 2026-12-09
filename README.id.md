@@ -17,11 +17,16 @@ Bekalin menjalankan langganan sarapan dan bekal harian dari satu percakapan What
 
 **Bentuk produk:** bot obrolan WhatsApp sebagai antarmuka utama pelanggan, panel admin web untuk pemilik dan dapur, dan layanan perkiraan di backend.
 
+**Tayang:** [bekalin.hellobolo.id](https://bekalin.hellobolo.id) (tahap pilot).
+
+![Laporan Bekalin di layar monitor](docs/images/mockup.jpg)
+
 ## Daftar isi
 
 - [Latar belakang](#latar-belakang)
 - [Peran dan hak akses](#peran-dan-hak-akses)
 - [Fitur](#fitur)
+- [Tangkapan layar](#tangkapan-layar)
 - [Manfaat](#manfaat)
 - [Referensi desain](#referensi-desain)
 - [Arsitektur](#arsitektur)
@@ -94,6 +99,22 @@ Aksi yang memengaruhi uang (refund, koreksi saldo, ubah harga, isi saldo manual)
 - Pendapatan, pelanggan aktif, churn dan perpanjangan, kohort menurut bulan pesanan pertama, porsi terjual dibanding porsi dimasak, sisa per paket, biaya voucher, dan piutang dari pesanan yang ditahan.
 - Ringkasan harian untuk pemilik pada jam batas, dan ekspor CSV.
 - Tampilan akurasi perkiraan (perkiraan melawan kenyataan, per paket), supaya pemilik tahu apakah angkanya layak dipercaya.
+
+## Tangkapan layar
+
+Diambil dari aplikasi sungguhan dengan database lokal berisi data ilustrasi (nama dan angka bukan data nyata).
+
+| Landing | Masuk | Dasbor |
+|---|---|---|
+| ![Landing](docs/images/landing.jpg) | ![Masuk](docs/images/sign-in.jpg) | ![Dasbor](docs/images/dashboard.jpg) |
+
+| Lembar produksi | Rute kirim | Laporan |
+|---|---|---|
+| ![Lembar produksi](docs/images/production.jpg) | ![Rute kirim](docs/images/route.jpg) | ![Laporan](docs/images/reports.jpg) |
+
+| Lembar produksi, tema gelap | Ponsel: dasbor | Ponsel: rute kurir |
+|---|---|---|
+| ![Lembar produksi, tema gelap](docs/images/production-dark.jpg) | ![Dasbor di ponsel](docs/images/m-dashboard.jpg) | ![Rute kurir di ponsel](docs/images/m-route.jpg) |
 
 ## Manfaat
 

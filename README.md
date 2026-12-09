@@ -17,11 +17,16 @@ Bekalin runs a daily breakfast and lunch-box subscription from a single WhatsApp
 
 **Product form:** a WhatsApp chat bot as the main customer interface, a web admin panel for the owner and kitchen, and a forecasting service on the backend.
 
+**Live:** [bekalin.hellobolo.id](https://bekalin.hellobolo.id) (pilot stage).
+
+![Bekalin reports on a monitor](docs/images/mockup.jpg)
+
 ## Table of contents
 
 - [Background](#background)
 - [Roles and permissions](#roles-and-permissions)
 - [Features](#features)
+- [Screenshots](#screenshots)
 - [Benefits](#benefits)
 - [Design reference](#design-reference)
 - [Architecture](#architecture)
@@ -94,6 +99,22 @@ Money-affecting actions (refund, balance correction, price change, manual top-up
 - Revenue, active customers, churn and renewal, cohorts by first-order month, portions sold against portions produced, waste per plan, voucher cost, and receivables from held orders.
 - A daily summary for the owner at the cut-off hour, and CSV export.
 - A forecast accuracy view (forecast against actual, per plan), so the owner can see whether to trust the number.
+
+## Screenshots
+
+Captured from the real app against a locally seeded database, using illustrative demo data (names and numbers are not real).
+
+| Landing page | Sign in | Dashboard |
+|---|---|---|
+| ![Landing page](docs/images/landing.jpg) | ![Sign in](docs/images/sign-in.jpg) | ![Dashboard](docs/images/dashboard.jpg) |
+
+| Production sheet | Delivery route | Reports |
+|---|---|---|
+| ![Production sheet](docs/images/production.jpg) | ![Delivery route](docs/images/route.jpg) | ![Reports](docs/images/reports.jpg) |
+
+| Production sheet, dark theme | Phone: dashboard | Phone: courier route |
+|---|---|---|
+| ![Production sheet, dark theme](docs/images/production-dark.jpg) | ![Phone dashboard](docs/images/m-dashboard.jpg) | ![Phone courier route](docs/images/m-route.jpg) |
 
 ## Benefits
 
