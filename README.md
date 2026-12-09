@@ -184,7 +184,7 @@ Business name, logo and accent colour; plans, menus, prices and allergen lists; 
 
 ## Status
 
-Phases 1 to 3 (core, subscriptions and pause, production and forecasting) are implemented, with the admin panel, and covered by 291 backend tests and 74 panel tests:
+Phases 1 to 3 (core, subscriptions and pause, production and forecasting) are implemented, with the admin panel, and covered by 313 backend tests and 77 panel tests:
 
 **Backend**
 - PostgreSQL schema with Alembic migrations; the ledger is append-only and balanced at commit by database triggers, not only by application code.
@@ -244,6 +244,14 @@ Phases 1 to 3 (core, subscriptions and pause, production and forecasting) are im
 - Referral: menu 9 shows the customer's code; a new customer types `REFERRAL <code>` before their first paid order. The reward (`REFERRAL_REWARD`, optionally also for the friend) is paid only when the friend's first delivery is recorded as delivered, once per friend, up to `REFERRAL_MAX_PER_REFERRER` rewards per person. Self-referral and a second code are refused, and the referrer is told by message.
 - The owner creates and switches vouchers; the admin reads them. The report shows the promo cost for the range.
 
+**Allergies and variants** (Phase 10)
+- A fixed list of common allergens (egg, milk, peanut, tree nut, soy, wheat, fish, shellfish, sesame). The owner tags each ingredient; a plan's allergens are the union over its recipe, shown on the recipe card and the production sheet.
+- A customer records allergies in chat (`ALERGI telur, kacang`, `ALERGI TIDAK ADA`, or menu 10) or the admin sets them on the customer page. Free text is mapped to the list (for example "tahu" to soy, "terigu" to wheat); words it does not know are refused instead of guessed.
+- A customer with an allergy cannot order or subscribe to a plan containing it through chat; they are told why and offered the admin. This is a helper, not a medical guarantee: an ingredient nobody tagged is not detected.
+- Plan variants (for example "Tanpa pedas", "Porsi besar") are managed by the owner. When a plan has active variants, chat asks which one for an order or a subscription, the choice is carried to every daily order, and it shows in "my orders", on the route sheet label and on the production sheet.
+- The production sheet breaks portions down per variant and counts portions going to allergic recipients per allergen, with no customer names. If a recipe changes after orders were placed and now conflicts with an allergic customer's order, a warning shows how many portions to separate and check with the admin.
+- Variants share the plan's recipe and price; per-variant recipes are not built.
+
 **Admin panel** (`admin/`, Vue 3)
 - Dashboard (tomorrow's portions and a 7-day chart, customer count, total balances, next cut-off, conversations waiting for a human, active and paused subscriptions), customers with search and a detail page (balance, ledger, orders), a top-up form with a confirmation step and a retry-safe idempotency key, orders by day and status with a confirmed cut-off run, handed-over conversations, subscriptions (pause, resume, stop and edit, with confirmation), kitchen closures (owner closes and reopens, admin reads), plans (owner edits, admin reads), production (forecast, owner overrides, the cook records output, shopping list), ingredients and recipes, vouchers and referrals, delivery route and zones, reports, users (owner only), and an owner-only audit log.
 - Light and dark themes, keyboard-focus styles, and a layout that works on a phone.
@@ -251,7 +259,7 @@ Phases 1 to 3 (core, subscriptions and pause, production and forecasting) are im
 
 **Roles in the panel:** owner (everything) and admin (customers, top-ups up to `ADMIN_TOPUP_LIMIT`, orders, cut-off, conversations; read-only plans, recipes and the 7-day forecast; no audit log). The cook sees only the production sheet and ingredients, records output and stock, and gets no customer, balance or revenue data (enforced by the API, and the panel menu shows only the kitchen pages). The courier sees only the route sheet and records delivery results (the API gives them no customer list, balance, order or revenue data).
 
-Not done yet: a real payment-gateway mapping (virtual account, QRIS), a distinction between weekly and monthly plans (a subscription is a weekday pattern for now), allergy matching and minimum-order rules, delivery-notice messages, allergy flags and variants on the production sheet, points, Redis and Dramatiq (the scheduler runs in the API process), and any test against a real WhatsApp number. The panel was checked by hand in a browser against the local API; there are no automated browser tests yet.
+Not done yet: a real payment-gateway mapping (virtual account, QRIS), a distinction between weekly and monthly plans (a subscription is a weekday pattern for now), minimum-order rules, delivery-notice messages, per-variant recipes, points, Redis and Dramatiq (the scheduler runs in the API process), and any test against a real WhatsApp number. The panel was checked by hand in a browser against the local API; there are no automated browser tests yet.
 
 ## Getting started
 

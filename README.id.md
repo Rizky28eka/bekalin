@@ -184,7 +184,7 @@ Nama usaha, logo, dan warna aksen; paket, menu, harga, dan daftar alergen; jam b
 
 ## Status
 
-Fase 1 sampai 3 (inti, langganan dan jeda, produksi dan peramalan) sudah dikerjakan beserta panel admin, dicakup 291 tes backend dan 74 tes panel:
+Fase 1 sampai 3 (inti, langganan dan jeda, produksi dan peramalan) sudah dikerjakan beserta panel admin, dicakup 313 tes backend dan 77 tes panel:
 
 **Backend**
 - Skema PostgreSQL dengan migrasi Alembic; buku besar hanya bisa ditambah dan diseimbangkan saat commit oleh trigger database, bukan hanya oleh kode aplikasi.
@@ -244,6 +244,14 @@ Fase 1 sampai 3 (inti, langganan dan jeda, produksi dan peramalan) sudah dikerja
 - Referral: menu 9 menampilkan kode pelanggan; pelanggan baru mengetik `REFERRAL <kode>` sebelum pesanan pertamanya dibayar. Hadiah (`REFERRAL_REWARD`, opsional juga untuk temannya) cair hanya saat kiriman pertama teman dicatat terkirim, sekali per teman, maksimal `REFERRAL_MAX_PER_REFERRER` hadiah per orang. Kode sendiri dan kode kedua ditolak, dan pengajak diberi tahu lewat pesan.
 - Pemilik membuat dan mengaktifkan voucher; admin hanya melihat. Laporan memuat biaya promo untuk rentang tanggalnya.
 
+**Alergi dan varian** (Fase 10)
+- Daftar tetap alergen umum (telur, susu, kacang tanah, kacang pohon, kedelai, gandum, ikan, udang dan kerang, wijen). Pemilik menandai tiap bahan; alergen paket adalah gabungan dari resepnya, tampil di kartu resep dan lembar produksi.
+- Pelanggan mencatat alergi di chat (`ALERGI telur, kacang`, `ALERGI TIDAK ADA`, atau menu 10) atau admin mengaturnya di halaman pelanggan. Teks bebas dipetakan ke daftar (mis. "tahu" ke kedelai, "terigu" ke gandum); kata yang tidak dikenal ditolak, bukan ditebak.
+- Pelanggan beralergi tidak bisa memesan atau berlangganan paket yang mengandungnya lewat chat; mereka diberi tahu alasannya dan ditawari admin. Ini alat bantu, bukan jaminan medis: bahan yang belum ditandai tidak akan terdeteksi.
+- Varian paket (mis. "Tanpa pedas", "Porsi besar") dikelola pemilik. Bila paket punya varian aktif, chat menanyakan pilihannya saat memesan atau berlangganan, pilihan itu terbawa ke tiap pesanan harian, dan tampil di "pesanan saya", label rute, dan lembar produksi.
+- Lembar produksi merinci porsi per varian dan menghitung porsi untuk penerima beralergi per alergen, tanpa nama pelanggan. Bila resep berubah setelah pesanan dibuat dan kini bentrok dengan pesanan pelanggan beralergi, muncul peringatan berapa porsi yang harus dipisahkan dan dicek dengan admin.
+- Varian memakai resep dan harga paketnya; resep per varian belum dibuat.
+
 **Panel admin** (`admin/`, Vue 3)
 - Dasbor (porsi besok dan grafik 7 hari, jumlah pelanggan, total saldo, batas jam berikutnya, percakapan yang menunggu manusia, langganan aktif dan dijeda), pelanggan dengan pencarian dan halaman detail (saldo, buku besar, pesanan), formulir top-up dengan langkah konfirmasi dan kunci idempotensi yang aman diulang, pesanan per hari dan status dengan penjalanan batas jam yang dikonfirmasi, percakapan yang diserahkan, langganan (jeda, lanjut, berhenti, dan ubah, dengan konfirmasi), hari libur dapur (pemilik menutup dan membuka, admin melihat), paket (pemilik mengubah, admin hanya melihat), produksi (perkiraan, koreksi pemilik, juru masak mencatat hasil, daftar belanja), bahan dan resep, voucher dan referral, rute kirim dan zona, laporan, pengguna (khusus pemilik), dan log audit khusus pemilik.
 - Tema terang dan gelap, gaya fokus papan ketik, dan tata letak yang berfungsi di ponsel.
@@ -251,7 +259,7 @@ Fase 1 sampai 3 (inti, langganan dan jeda, produksi dan peramalan) sudah dikerja
 
 **Peran di panel:** pemilik (semuanya) dan admin (pelanggan, top-up sampai `ADMIN_TOPUP_LIMIT`, pesanan, batas jam, percakapan; paket, resep, dan perkiraan 7 hari hanya baca; tanpa log audit). Juru masak hanya melihat lembar produksi dan bahan, mencatat hasil dan stok, dan tidak mendapat data pelanggan, saldo, atau pendapatan (ditegakkan oleh API, dan menu panel hanya menampilkan halaman dapur). Kurir hanya melihat lembar rute dan mencatat hasil pengiriman (API tidak memberinya daftar pelanggan, saldo, pesanan, atau pendapatan).
 
-Belum ada: pemetaan gerbang pembayaran sungguhan (virtual account, QRIS), pembedaan paket mingguan dan bulanan (langganan sementara berupa pola hari), pencocokan alergi dan aturan minimum pesanan, pesan pemberitahuan pengiriman, penanda alergi dan varian di lembar produksi, poin, Redis dan Dramatiq (penjadwal berjalan di proses API), dan pengujian dengan nomor WhatsApp sungguhan. Panel diperiksa manual di browser terhadap API lokal; belum ada tes browser otomatis.
+Belum ada: pemetaan gerbang pembayaran sungguhan (virtual account, QRIS), pembedaan paket mingguan dan bulanan (langganan sementara berupa pola hari), aturan minimum pesanan, pesan pemberitahuan pengiriman, resep per varian, poin, Redis dan Dramatiq (penjadwal berjalan di proses API), dan pengujian dengan nomor WhatsApp sungguhan. Panel diperiksa manual di browser terhadap API lokal; belum ada tes browser otomatis.
 
 ## Memulai
 
