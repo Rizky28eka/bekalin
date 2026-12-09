@@ -10,6 +10,7 @@ import { useLoad } from '../useLoad'
 interface PlanRow {
   plan_id: number; code: string; name: string; committed: number; walkup: number; forecast: number
   low: number; high: number; margin_percent: number; override: number | null; target: number; produced: number | null
+  variants: { name: string; portions: number }[]; allergy_flags: { allergen: string; portions: number }[]; allergy_conflicts: number; contains: string[]
 }
 interface Need { id: number; name: string; unit: string; supplier: string | null; stock: number; needed: number; shortfall: number }
 interface Sheet {
@@ -151,6 +152,20 @@ const weekBars = computed(() =>
         <tr v-if="!sheetLoad.loading.value && !(sheet?.plans ?? []).length"><td colspan="8" class="empty">Belum ada paket aktif.</td></tr>
       </tbody>
     </table>
+  </section>
+
+  <section v-if="(sheet?.plans ?? []).length" class="card">
+    <h2>Varian dan alergi (dari pesanan pasti)</h2>
+    <div v-for="p in sheet?.plans ?? []" :key="p.plan_id" class="diet">
+      <h3>{{ p.name }}</h3>
+      <p class="muted">Mengandung: {{ p.contains.length ? p.contains.join(', ') : 'belum ada alergen ditandai' }}</p>
+      <p v-if="p.allergy_conflicts" class="error" role="alert">Peringatan: {{ p.allergy_conflicts }} porsi dipesan pelanggan yang alergi pada isi paket ini (resep berubah setelah dipesan). Pisahkan dan hubungi admin sebelum dikirim.</p>
+      <ul class="plain">
+        <li v-for="v in p.variants" :key="v.name"><strong>{{ v.portions }}</strong> porsi {{ v.name }}</li>
+        <li v-for="f in p.allergy_flags" :key="f.allergen">Penerima alergi {{ f.allergen }}: <strong>{{ f.portions }}</strong> porsi</li>
+        <li v-if="!p.variants.length" class="muted">Belum ada pesanan pasti.</li>
+      </ul>
+    </div>
   </section>
 
   <section class="card table-card">

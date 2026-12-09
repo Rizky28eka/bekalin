@@ -180,3 +180,6 @@ fieldset.days legend { font-size: 0.85rem; font-weight: 600; padding: 0 6px; }
 .shopping { background: var(--surface-2); border-radius: 8px; padding: 14px; margin: 0 0 12px; white-space: pre-wrap; font-family: ui-monospace, monospace; font-size: 0.85rem; }
 .narrow { width: 90px; text-align: right; }
 .pick { list-style: none; padding: 0; margin: 6px 0; display: grid; gap: 6px; } .pick .btn { width: 100%; text-align: left; margin: 0; } .pick .btn.chosen { outline: 2px solid var(--accent, #2bb3a3); }
+
+.allergens { display: flex; flex-wrap: wrap; gap: 6px 18px; border: 0; padding: 0; margin: 8px 0; } .allergens legend { font-weight: 600; margin-bottom: 4px; }
+.diet { margin-bottom: 14px; } .diet h3 { margin: 0 0 4px; }

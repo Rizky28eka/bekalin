@@ -9,7 +9,7 @@ afterEach(() => vi.unstubAllGlobals())
 
 const sheet = {
   date: '2099-01-02', closed: false,
-  plans: [{ plan_id: 1, code: 'sarapan', name: 'Sarapan', committed: 10, walkup: 6, forecast: 16, low: 12, high: 18, margin_percent: 0, override: null, target: 16, produced: null }],
+  plans: [{ plan_id: 1, code: 'sarapan', name: 'Sarapan', committed: 10, walkup: 6, forecast: 16, low: 12, high: 18, margin_percent: 0, override: null, target: 16, produced: null, variants: [{ name: 'Standar', portions: 7 }, { name: 'Tanpa pedas', portions: 3 }], allergy_flags: [{ allergen: 'telur', portions: 2 }], allergy_conflicts: 1, contains: ['susu'] }],
   ingredients: [{ id: 1, name: 'Beras', unit: 'g', supplier: 'Pasar', stock: 50, needed: 1600, shortfall: 1550 }],
   shopping: [{ supplier: 'Pasar', items: [{ name: 'Beras', unit: 'g', quantity: 1550 }] }],
   shopping_text: 'Belanja untuk 2099-01-02:\n\nPasar\n- Beras: 1550 g',
@@ -58,4 +58,14 @@ it('pemilik mengoreksi angka dengan alasan', async () => {
   await flush()
   expect(writes(calls)[0].body).toEqual({ portions: 30, reason: 'pesanan kantor' })
   expect(wrapper.find('[role=status]').text()).toContain('30 porsi')
+})
+
+it('menampilkan varian, penerima alergi, dan peringatan bentrok tanpa data pelanggan', async () => {
+  const { wrapper } = await open('cook')
+  const text = wrapper.text()
+  expect(text).toContain('7 porsi Standar')
+  expect(text).toContain('3 porsi Tanpa pedas')
+  expect(text).toContain('Penerima alergi telur: 2 porsi')
+  expect(text).toContain('Mengandung: susu')
+  expect(wrapper.find('[role=alert]').text()).toContain('1 porsi dipesan pelanggan yang alergi')
 })

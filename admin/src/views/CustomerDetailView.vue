@@ -9,7 +9,7 @@ import { useLoad } from '../useLoad'
 const props = defineProps<{ id: string }>()
 
 interface Detail {
-  id: number; name: string; phone: string; address: string | null; zone_id: number | null; slot_id: number | null; balance: number; opted_out_reminders: boolean
+  id: number; name: string; phone: string; address: string | null; zone_id: number | null; slot_id: number | null; allergies: string[]; balance: number; opted_out_reminders: boolean
   ledger: { amount: number; kind: string; reason: string | null; created_at: string }[]
   orders: { id: number; delivery_date: string; plan: string; quantity: number; total: number; status: string }[]
   subscriptions: { id: number; plan: string; quantity: number; weekdays_label: string; status: string }[]
@@ -31,6 +31,21 @@ async function savePlacement() {
     await reload()
   } catch (e) {
     placeMsg.value = e instanceof ApiError ? e.message : 'Gagal menyimpan.'
+  }
+}
+
+const vocab = useLoad(() => api.get<{ code: string; label: string }[]>('/allergens'))
+const allergies = ref<string[]>([])
+const allergyMsg = ref('')
+watch(data, (d) => { if (d) allergies.value = [...(d.allergies ?? [])] }, { immediate: true })
+async function saveAllergies() {
+  allergyMsg.value = ''
+  try {
+    await api.patch(`/customers/${props.id}/allergies`, { allergies: allergies.value })
+    allergyMsg.value = 'Catatan alergi disimpan.'
+    await reload()
+  } catch (e) {
+    allergyMsg.value = e instanceof ApiError ? e.message : 'Gagal menyimpan.'
   }
 }
 
@@ -124,6 +139,16 @@ async function submit() {
         <button class="btn" type="submit">Simpan</button>
       </form>
       <p v-if="placeMsg" class="ok" role="status">{{ placeMsg }}</p>
+    </section>
+
+    <section class="card">
+      <h2>Alergi makanan</h2>
+      <form @submit.prevent="saveAllergies">
+        <div class="allergens"><label v-for="a in vocab.data.value ?? []" :key="a.code" class="check"><input v-model="allergies" type="checkbox" :value="a.code" /> {{ a.label }}</label></div>
+        <p class="muted">Paket yang mengandung alergen ini tidak bisa dipesan pelanggan lewat chat. Ini alat bantu, bukan jaminan medis.</p>
+        <button class="btn" type="submit">Simpan alergi</button>
+        <p v-if="allergyMsg" class="ok" role="status">{{ allergyMsg }}</p>
+      </form>
     </section>
 
     <section v-if="data.subscriptions.length" class="card">

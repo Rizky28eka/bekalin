@@ -5,7 +5,7 @@ import { flush, mockFetch } from '../test/helpers'
 import CustomerDetailView from './CustomerDetailView.vue'
 
 const detail = (balance: number) => ({
-  id: 7, name: 'Ani', phone: '6281200000001', address: null, balance, opted_out_reminders: false, ledger: [], orders: [], subscriptions: [],
+  id: 7, name: 'Ani', phone: '6281200000001', address: null, zone_id: null, slot_id: null, allergies: [] as string[], balance, opted_out_reminders: false, ledger: [], orders: [], subscriptions: [],
 })
 
 beforeEach(() => {
@@ -17,7 +17,7 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals())
 
 async function open(routes: Parameters<typeof mockFetch>[0]) {
-  const mocks = mockFetch({ 'GET /customers/7': { body: detail(10000) }, ...routes })
+  const mocks = mockFetch({ 'GET /customers/7': { body: detail(10000) }, 'GET /allergens': { body: [{ code: 'egg', label: 'telur' }] }, 'GET /zones': { body: [] }, 'GET /slots': { body: [] }, ...routes })
   const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/', component: { template: '<i/>' } }, { path: '/pelanggan', name: 'customers', component: { template: '<i/>' } }] })
   const wrapper = mount(CustomerDetailView, { props: { id: '7' }, global: { plugins: [router] } })
   await flush()

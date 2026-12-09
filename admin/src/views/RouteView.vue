@@ -5,7 +5,7 @@ import ConfirmDialog from '../components/ConfirmDialog.vue'
 import { dateID, isoDate } from '../format'
 import { useLoad } from '../useLoad'
 
-interface Stop { order_id: number; customer: string; phone: string; address: string | null; plan: string; quantity: number; result: string | null; reason: string | null }
+interface Stop { order_id: number; customer: string; phone: string; address: string | null; plan: string; variant: string | null; quantity: number; result: string | null; reason: string | null }
 interface Sheet { date: string; groups: { slot: string; zone: string; stops: Stop[] }[]; total: number; done: number; failed: number }
 
 const RESULT: Record<string, string> = { delivered: 'Terkirim', neighbour: 'Dititipkan', failed: 'Gagal' }
@@ -50,7 +50,7 @@ async function send(stop: Stop, status: string, reason?: string) {
         <tr v-for="s in g.stops" :key="s.order_id">
           <td>{{ s.customer }}<br /><a class="muted" :href="`tel:+${s.phone}`">{{ s.phone }}</a></td>
           <td>{{ s.address ?? '–' }}</td>
-          <td>{{ s.plan }} ×{{ s.quantity }}</td>
+          <td>{{ s.plan }}<span v-if="s.variant"> ({{ s.variant }})</span> ×{{ s.quantity }}</td>
           <td>
             <span v-if="s.result" class="pill" :class="s.result === 'failed' ? 's-released' : 's-confirmed'">{{ RESULT[s.result] }}</span>
             <span v-if="s.reason" class="muted"> {{ s.reason }}</span>
