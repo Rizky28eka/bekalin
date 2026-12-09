@@ -184,7 +184,7 @@ Nama usaha, logo, dan warna aksen; paket, menu, harga, dan daftar alergen; jam b
 
 ## Status
 
-Fase 1 sampai 3 (inti, langganan dan jeda, produksi dan peramalan) sudah dikerjakan beserta panel admin, dicakup 313 tes backend dan 77 tes panel:
+Fase 1 sampai 3 (inti, langganan dan jeda, produksi dan peramalan) sudah dikerjakan beserta panel admin, dicakup 313 tes backend, 77 tes unit panel, dan 9 tes browser:
 
 **Backend**
 - Skema PostgreSQL dengan migrasi Alembic; buku besar hanya bisa ditambah dan diseimbangkan saat commit oleh trigger database, bukan hanya oleh kode aplikasi.
@@ -259,7 +259,7 @@ Fase 1 sampai 3 (inti, langganan dan jeda, produksi dan peramalan) sudah dikerja
 
 **Peran di panel:** pemilik (semuanya) dan admin (pelanggan, top-up sampai `ADMIN_TOPUP_LIMIT`, pesanan, batas jam, percakapan; paket, resep, dan perkiraan 7 hari hanya baca; tanpa log audit). Juru masak hanya melihat lembar produksi dan bahan, mencatat hasil dan stok, dan tidak mendapat data pelanggan, saldo, atau pendapatan (ditegakkan oleh API, dan menu panel hanya menampilkan halaman dapur). Kurir hanya melihat lembar rute dan mencatat hasil pengiriman (API tidak memberinya daftar pelanggan, saldo, pesanan, atau pendapatan).
 
-Belum ada: pemetaan gerbang pembayaran sungguhan (virtual account, QRIS), pembedaan paket mingguan dan bulanan (langganan sementara berupa pola hari), aturan minimum pesanan, pesan pemberitahuan pengiriman, resep per varian, poin, Redis dan Dramatiq (penjadwal berjalan di proses API), dan pengujian dengan nomor WhatsApp sungguhan. Panel diperiksa manual di browser terhadap API lokal; belum ada tes browser otomatis.
+Belum ada: pemetaan gerbang pembayaran sungguhan (virtual account, QRIS), pembedaan paket mingguan dan bulanan (langganan sementara berupa pola hari), aturan minimum pesanan, pesan pemberitahuan pengiriman, resep per varian, poin, Redis dan Dramatiq (penjadwal berjalan di proses API), dan pengujian dengan nomor WhatsApp sungguhan. Tes browser (Playwright, Chrome sungguhan terhadap API sungguhan dan database sementara berakhiran `_e2e`) mencakup login, peran, isi saldo, koreksi produksi, rute kurir, dan laporan; layar lain diperiksa manual.
 
 ## Memulai
 
@@ -310,6 +310,7 @@ Masuk dengan pengguna yang Anda buat. Isi `API_PROXY_TARGET` untuk mengarahkan p
 ```bash
 cd backend && scripts/dev-db.sh start && .venv/bin/ruff check . && .venv/bin/pytest
 cd admin && npm test && npm run build
+cd admin && npm run e2e   # tes browser; butuh Google Chrome dan PostgreSQL lokal (dev-db.sh)
 ```
 
 Tes backend membuat ulang skema di database `bekalin_test` (isi `TEST_DATABASE_URL` untuk memakai yang lain).

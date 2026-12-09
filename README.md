@@ -184,7 +184,7 @@ Business name, logo and accent colour; plans, menus, prices and allergen lists; 
 
 ## Status
 
-Phases 1 to 3 (core, subscriptions and pause, production and forecasting) are implemented, with the admin panel, and covered by 313 backend tests and 77 panel tests:
+Phases 1 to 3 (core, subscriptions and pause, production and forecasting) are implemented, with the admin panel, and covered by 313 backend tests, 77 panel unit tests and 9 browser tests:
 
 **Backend**
 - PostgreSQL schema with Alembic migrations; the ledger is append-only and balanced at commit by database triggers, not only by application code.
@@ -259,7 +259,7 @@ Phases 1 to 3 (core, subscriptions and pause, production and forecasting) are im
 
 **Roles in the panel:** owner (everything) and admin (customers, top-ups up to `ADMIN_TOPUP_LIMIT`, orders, cut-off, conversations; read-only plans, recipes and the 7-day forecast; no audit log). The cook sees only the production sheet and ingredients, records output and stock, and gets no customer, balance or revenue data (enforced by the API, and the panel menu shows only the kitchen pages). The courier sees only the route sheet and records delivery results (the API gives them no customer list, balance, order or revenue data).
 
-Not done yet: a real payment-gateway mapping (virtual account, QRIS), a distinction between weekly and monthly plans (a subscription is a weekday pattern for now), minimum-order rules, delivery-notice messages, per-variant recipes, points, Redis and Dramatiq (the scheduler runs in the API process), and any test against a real WhatsApp number. The panel was checked by hand in a browser against the local API; there are no automated browser tests yet.
+Not done yet: a real payment-gateway mapping (virtual account, QRIS), a distinction between weekly and monthly plans (a subscription is a weekday pattern for now), minimum-order rules, delivery-notice messages, per-variant recipes, points, Redis and Dramatiq (the scheduler runs in the API process), and any test against a real WhatsApp number. Browser tests (Playwright, real Chrome against a real API and a throwaway `_e2e` database) cover login, roles, top-up, production override, the courier route and reports; other screens were checked by hand.
 
 ## Getting started
 
@@ -310,6 +310,7 @@ Sign in with the user you created. Set `API_PROXY_TARGET` to point the dev proxy
 ```bash
 cd backend && scripts/dev-db.sh start && .venv/bin/ruff check . && .venv/bin/pytest
 cd admin && npm test && npm run build
+cd admin && npm run e2e   # browser tests; needs Google Chrome and the local PostgreSQL (dev-db.sh)
 ```
 
 The backend tests recreate the schema in the `bekalin_test` database (set `TEST_DATABASE_URL` to use another one).
