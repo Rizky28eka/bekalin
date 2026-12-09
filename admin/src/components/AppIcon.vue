@@ -1,0 +1,18 @@
+<script setup lang="ts">
+const paths: Record<string, string> = {
+  home: 'M3 11l9-8 9 8M5 10v10h14V10',
+  users: 'M16 11a4 4 0 10-8 0 4 4 0 008 0zM4 21c0-4 4-6 8-6s8 2 8 6',
+  bag: 'M5 8h14l-1 12H6L5 8zM9 8a3 3 0 016 0',
+  chat: 'M4 5h16v11H9l-5 4V5z',
+  tag: 'M3 12V4h8l10 10-8 8L3 12zM8 8h.01',
+  list: 'M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01',
+  out: 'M10 4H5v16h5M15 8l4 4-4 4M9 12h10',
+}
+defineProps<{ name: keyof typeof paths | string }>()
+</script>
+
+<template>
+  <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <path :d="paths[name]" />
+  </svg>
+</template>
