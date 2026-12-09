@@ -184,7 +184,7 @@ Nama usaha, logo, dan warna aksen; paket, menu, harga, dan daftar alergen; jam b
 
 ## Status
 
-Fase 1 sampai 3 (inti, langganan dan jeda, produksi dan peramalan) sudah dikerjakan beserta panel admin, dicakup 265 tes backend dan 70 tes panel:
+Fase 1 sampai 3 (inti, langganan dan jeda, produksi dan peramalan) sudah dikerjakan beserta panel admin, dicakup 291 tes backend dan 74 tes panel:
 
 **Backend**
 - Skema PostgreSQL dengan migrasi Alembic; buku besar hanya bisa ditambah dan diseimbangkan saat commit oleh trigger database, bukan hanya oleh kode aplikasi.
@@ -229,7 +229,7 @@ Fase 1 sampai 3 (inti, langganan dan jeda, produksi dan peramalan) sudah dikerja
 - Untuk rentang tanggal (sampai 92 hari, bawaan 14 hari terakhir): pendapatan, porsi terjual, pelanggan aktif dan baru, langganan aktif dan yang berhenti dalam rentang, piutang dari pesanan yang ditahan, dan grafik pendapatan harian.
 - Porsi terjual terhadap porsi dimasak per paket, dengan sisa masakan (dimasak dikurangi terjual, tidak pernah negatif) dan persentasenya, hanya untuk hari yang hasil masaknya dicatat juru masak.
 - Akurasi perkiraan: target perkiraan disimpan saat hasil masak pertama dicatat, sehingga tiap hari bisa dibandingkan dengan yang benar-benar terjual (selisih rata-rata, kecenderungan terlalu banyak atau kurang, dan persentase).
-- Hanya pesanan terkonfirmasi (sudah ditagih) yang dihitung terjual. Unduhan CSV tabel harian tersedia. Belum ada data biaya di sistem, jadi ini laporan pendapatan dan jumlah, bukan laba; kohort bulan pesanan pertama dan biaya voucher belum dibuat.
+- Hanya pesanan terkonfirmasi (sudah ditagih) yang dihitung terjual. Unduhan CSV tabel harian tersedia. Belum ada data biaya di sistem, jadi ini laporan pendapatan dan jumlah, bukan laba; kohort bulan pesanan pertama belum dibuat (biaya promo sudah ada).
 
 **Rute pengiriman** (Fase 8)
 - Zona dan jadwal kirim, dikelola pemilik atau admin; tiap pelanggan ditempatkan ke zona, jadwal, dan alamat di halaman detailnya.
@@ -237,14 +237,21 @@ Fase 1 sampai 3 (inti, langganan dan jeda, produksi dan peramalan) sudah dikerja
 - Pengiriman gagal mengikuti aturan pemilik `FAILED_DELIVERY_RULE`: `refund` (bawaan) membatalkan pesanan dan mengembalikan seluruh jumlahnya lewat buku besar, sekali saja; `charge` tetap menagih. Pelanggan diberi tahu lewat pesan, dan hasil gagal bersifat final karena uangnya mungkin sudah bergerak. Hasil terkirim masih bisa dikoreksi menjadi gagal.
 - Pesanan yang tidak ditagih (dilepas, dilewati, dibatalkan) tidak pernah muncul di rute.
 
+**Voucher dan referral** (Fase 9)
+- Voucher memberi saldo gratis saat pelanggan mengisi saldo, berupa nominal tetap atau persen dengan bonus maksimal. Harga pesanan tidak berubah, sehingga harga yang dikunci saat memesan tidak terganggu, dan biayanya masuk ke akun buku besar `promo` tersendiri.
+- Aturan ditegakkan di server dan oleh kunci database: masa berlaku, minimal isi saldo, kuota total pemakaian, satu kali per pelanggan, dan satu voucher per isi saldo (tidak ditumpuk). Voucher dicek saat permintaan dibuat dan dicek lagi saat uangnya masuk; bila sudah tidak berlaku saat itu, saldo tetap bertambah tanpa bonus. Callback pembayaran yang berulang tidak pernah memberi bonus kedua.
+- Di chat, `ISI SALDO` menanyakan kode voucher hanya bila ada voucher aktif.
+- Referral: menu 9 menampilkan kode pelanggan; pelanggan baru mengetik `REFERRAL <kode>` sebelum pesanan pertamanya dibayar. Hadiah (`REFERRAL_REWARD`, opsional juga untuk temannya) cair hanya saat kiriman pertama teman dicatat terkirim, sekali per teman, maksimal `REFERRAL_MAX_PER_REFERRER` hadiah per orang. Kode sendiri dan kode kedua ditolak, dan pengajak diberi tahu lewat pesan.
+- Pemilik membuat dan mengaktifkan voucher; admin hanya melihat. Laporan memuat biaya promo untuk rentang tanggalnya.
+
 **Panel admin** (`admin/`, Vue 3)
-- Dasbor (porsi besok dan grafik 7 hari, jumlah pelanggan, total saldo, batas jam berikutnya, percakapan yang menunggu manusia, langganan aktif dan dijeda), pelanggan dengan pencarian dan halaman detail (saldo, buku besar, pesanan), formulir top-up dengan langkah konfirmasi dan kunci idempotensi yang aman diulang, pesanan per hari dan status dengan penjalanan batas jam yang dikonfirmasi, percakapan yang diserahkan, langganan (jeda, lanjut, berhenti, dan ubah, dengan konfirmasi), hari libur dapur (pemilik menutup dan membuka, admin melihat), paket (pemilik mengubah, admin hanya melihat), produksi (perkiraan, koreksi pemilik, juru masak mencatat hasil, daftar belanja), bahan dan resep, rute kirim dan zona, laporan, pengguna (khusus pemilik), dan log audit khusus pemilik.
+- Dasbor (porsi besok dan grafik 7 hari, jumlah pelanggan, total saldo, batas jam berikutnya, percakapan yang menunggu manusia, langganan aktif dan dijeda), pelanggan dengan pencarian dan halaman detail (saldo, buku besar, pesanan), formulir top-up dengan langkah konfirmasi dan kunci idempotensi yang aman diulang, pesanan per hari dan status dengan penjalanan batas jam yang dikonfirmasi, percakapan yang diserahkan, langganan (jeda, lanjut, berhenti, dan ubah, dengan konfirmasi), hari libur dapur (pemilik menutup dan membuka, admin melihat), paket (pemilik mengubah, admin hanya melihat), produksi (perkiraan, koreksi pemilik, juru masak mencatat hasil, daftar belanja), bahan dan resep, voucher dan referral, rute kirim dan zona, laporan, pengguna (khusus pemilik), dan log audit khusus pemilik.
 - Tema terang dan gelap, gaya fokus papan ketik, dan tata letak yang berfungsi di ponsel.
 - Aksi yang menyentuh uang selalu meminta konfirmasi, dan log audit mencatat siapa melakukan apa.
 
 **Peran di panel:** pemilik (semuanya) dan admin (pelanggan, top-up sampai `ADMIN_TOPUP_LIMIT`, pesanan, batas jam, percakapan; paket, resep, dan perkiraan 7 hari hanya baca; tanpa log audit). Juru masak hanya melihat lembar produksi dan bahan, mencatat hasil dan stok, dan tidak mendapat data pelanggan, saldo, atau pendapatan (ditegakkan oleh API, dan menu panel hanya menampilkan halaman dapur). Kurir hanya melihat lembar rute dan mencatat hasil pengiriman (API tidak memberinya daftar pelanggan, saldo, pesanan, atau pendapatan).
 
-Belum ada: pemetaan gerbang pembayaran sungguhan (virtual account, QRIS), pembedaan paket mingguan dan bulanan (langganan sementara berupa pola hari), pencocokan alergi dan aturan minimum pesanan, pesan pemberitahuan pengiriman, penanda alergi dan varian di lembar produksi, voucher, Redis dan Dramatiq (penjadwal berjalan di proses API), dan pengujian dengan nomor WhatsApp sungguhan. Panel diperiksa manual di browser terhadap API lokal; belum ada tes browser otomatis.
+Belum ada: pemetaan gerbang pembayaran sungguhan (virtual account, QRIS), pembedaan paket mingguan dan bulanan (langganan sementara berupa pola hari), pencocokan alergi dan aturan minimum pesanan, pesan pemberitahuan pengiriman, penanda alergi dan varian di lembar produksi, poin, Redis dan Dramatiq (penjadwal berjalan di proses API), dan pengujian dengan nomor WhatsApp sungguhan. Panel diperiksa manual di browser terhadap API lokal; belum ada tes browser otomatis.
 
 ## Memulai
 

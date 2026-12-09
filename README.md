@@ -184,7 +184,7 @@ Business name, logo and accent colour; plans, menus, prices and allergen lists; 
 
 ## Status
 
-Phases 1 to 3 (core, subscriptions and pause, production and forecasting) are implemented, with the admin panel, and covered by 265 backend tests and 70 panel tests:
+Phases 1 to 3 (core, subscriptions and pause, production and forecasting) are implemented, with the admin panel, and covered by 291 backend tests and 74 panel tests:
 
 **Backend**
 - PostgreSQL schema with Alembic migrations; the ledger is append-only and balanced at commit by database triggers, not only by application code.
@@ -237,14 +237,21 @@ Phases 1 to 3 (core, subscriptions and pause, production and forecasting) are im
 - A failed delivery follows the owner's rule `FAILED_DELIVERY_RULE`: `refund` (default) cancels the order and returns the full amount through the ledger, once; `charge` keeps it charged. The customer is told by message, and a failed result is final because money may already have moved. A delivered result can still be corrected to failed.
 - Orders that were not charged (released, skipped, cancelled) never appear on the route.
 
+**Vouchers and referrals** (Phase 9)
+- A voucher gives free balance when a customer tops up, as a fixed amount or a percentage with a maximum bonus. It does not change order prices, so the price locked at order time is never disturbed, and the cost lands in a separate `promo` ledger account.
+- Rules enforced on the server and by database keys: validity dates, a minimum top-up, a total usage cap, one use per customer, and one voucher per top-up (no stacking). The voucher is checked when the request is made and again when the money arrives; if it has stopped being valid by then, the balance still rises, just without the bonus. A repeated payment callback never gives a second bonus.
+- In chat, `ISI SALDO` asks for a voucher code only when an active voucher exists.
+- Referral: menu 9 shows the customer's code; a new customer types `REFERRAL <code>` before their first paid order. The reward (`REFERRAL_REWARD`, optionally also for the friend) is paid only when the friend's first delivery is recorded as delivered, once per friend, up to `REFERRAL_MAX_PER_REFERRER` rewards per person. Self-referral and a second code are refused, and the referrer is told by message.
+- The owner creates and switches vouchers; the admin reads them. The report shows the promo cost for the range.
+
 **Admin panel** (`admin/`, Vue 3)
-- Dashboard (tomorrow's portions and a 7-day chart, customer count, total balances, next cut-off, conversations waiting for a human, active and paused subscriptions), customers with search and a detail page (balance, ledger, orders), a top-up form with a confirmation step and a retry-safe idempotency key, orders by day and status with a confirmed cut-off run, handed-over conversations, subscriptions (pause, resume, stop and edit, with confirmation), kitchen closures (owner closes and reopens, admin reads), plans (owner edits, admin reads), production (forecast, owner overrides, the cook records output, shopping list), ingredients and recipes, delivery route and zones, reports, users (owner only), and an owner-only audit log.
+- Dashboard (tomorrow's portions and a 7-day chart, customer count, total balances, next cut-off, conversations waiting for a human, active and paused subscriptions), customers with search and a detail page (balance, ledger, orders), a top-up form with a confirmation step and a retry-safe idempotency key, orders by day and status with a confirmed cut-off run, handed-over conversations, subscriptions (pause, resume, stop and edit, with confirmation), kitchen closures (owner closes and reopens, admin reads), plans (owner edits, admin reads), production (forecast, owner overrides, the cook records output, shopping list), ingredients and recipes, vouchers and referrals, delivery route and zones, reports, users (owner only), and an owner-only audit log.
 - Light and dark themes, keyboard-focus styles, and a layout that works on a phone.
 - Money-affecting actions always ask for confirmation, and the audit log records who did what.
 
 **Roles in the panel:** owner (everything) and admin (customers, top-ups up to `ADMIN_TOPUP_LIMIT`, orders, cut-off, conversations; read-only plans, recipes and the 7-day forecast; no audit log). The cook sees only the production sheet and ingredients, records output and stock, and gets no customer, balance or revenue data (enforced by the API, and the panel menu shows only the kitchen pages). The courier sees only the route sheet and records delivery results (the API gives them no customer list, balance, order or revenue data).
 
-Not done yet: a real payment-gateway mapping (virtual account, QRIS), a distinction between weekly and monthly plans (a subscription is a weekday pattern for now), allergy matching and minimum-order rules, delivery-notice messages, allergy flags and variants on the production sheet, vouchers, Redis and Dramatiq (the scheduler runs in the API process), and any test against a real WhatsApp number. The panel was checked by hand in a browser against the local API; there are no automated browser tests yet.
+Not done yet: a real payment-gateway mapping (virtual account, QRIS), a distinction between weekly and monthly plans (a subscription is a weekday pattern for now), allergy matching and minimum-order rules, delivery-notice messages, allergy flags and variants on the production sheet, points, Redis and Dramatiq (the scheduler runs in the API process), and any test against a real WhatsApp number. The panel was checked by hand in a browser against the local API; there are no automated browser tests yet.
 
 ## Getting started
 
