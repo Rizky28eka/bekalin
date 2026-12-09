@@ -184,16 +184,24 @@ Business name, logo and accent colour; plans, menus, prices and allergen lists; 
 
 ## Status
 
-Phase 1 core is implemented in the backend and covered by 63 tests (ledger, orders and cut-off, conversation, API):
+Phase 1 core and the first admin panel are implemented and covered by 98 backend tests and 26 panel tests:
 
+**Backend**
 - PostgreSQL schema with Alembic migrations; the ledger is append-only and balanced at commit by database triggers, not only by application code.
 - Double-entry balance ledger with idempotent top-up, charge and refund, and a property test that replays any sequence of operations to the same balances.
 - Orders with the cut-off rule: price locked at order time, one active order per customer, plan and day, charging at the cut-off, and unpaid orders released instead of produced.
 - A guided conversation engine (register, order, skip, balance, history, human handover, reminder opt-out) with a confirmation before anything that changes an order.
 - A WhatsApp Cloud API adapter (webhook handshake, signature check, redelivery de-duplication, send) that is off by default, and a development simulator.
-- Admin endpoints for top-ups, running the cut-off and closing a handover, protected by an interim admin key and written to an audit log.
+- Real panel login: scrypt password hashes, signed `HttpOnly` `SameSite=Strict` session cookie, a required request header against cross-site requests, lock-out after five failed logins, session revocation on logout, and roles enforced on the server. The first owner is created from the command line, so there is no chicken-and-egg problem on a new install.
 
-Not done yet: admin panel screens (`admin/` is still the skeleton), payment-provider adapter, subscriptions, pause and resume, production forecasting, vouchers, Redis and Dramatiq jobs (the cut-off is triggered by an admin call for now), and any test against a real WhatsApp number.
+**Admin panel** (`admin/`, Vue 3)
+- Dashboard (tomorrow's portions and a 7-day chart, customer count, total balances, next cut-off, conversations waiting for a human), customers with search and a detail page (balance, ledger, orders), a top-up form with a confirmation step and a retry-safe idempotency key, orders by day and status with a confirmed cut-off run, handed-over conversations, plans (owner edits, admin reads), and an owner-only audit log.
+- Light and dark themes, keyboard-focus styles, and a layout that works on a phone.
+- Money-affecting actions always ask for confirmation, and the audit log records who did what.
+
+**Roles in the panel:** owner (everything) and admin (customers, top-ups up to `ADMIN_TOPUP_LIMIT`, orders, cut-off, conversations; read-only plans; no audit log). The cook and courier roles can sign in but have no pages yet.
+
+Not done yet: payment-provider adapter, subscriptions, pause and resume, production forecasting and the cook's production sheet, courier routes, vouchers, user management screens (users are created from the command line), Redis and Dramatiq jobs (the cut-off is started from the panel for now), and any test against a real WhatsApp number. The panel was checked by hand in a browser against the local API; there are no automated browser tests yet.
 
 ## Getting started
 
@@ -211,11 +219,14 @@ cd backend
 uv venv .venv
 VIRTUAL_ENV=.venv uv sync --active
 scripts/dev-db.sh start                       # local PostgreSQL, data in .dev-db/ (git-ignored)
-cp .env.example .env                          # then set ADMIN_API_KEY to a long random value
+cp .env.example .env
 .venv/bin/python -m alembic upgrade head
 .venv/bin/python -m bekalin_api.seed          # two sample plans, development only
+.venv/bin/python -m bekalin_api.create_user --username <name> --role owner   # asks for a password (min. 10 characters)
 .venv/bin/uvicorn bekalin_api.main:app --reload   # http://127.0.0.1:8000  (health: /health)
 ```
+
+In development an empty `SESSION_SECRET` uses a throw-away secret per process (sessions end when the server restarts). Outside development the server refuses to sign sessions until you set `SESSION_SECRET` to a long random value, and `COOKIE_SECURE=true` should be set behind HTTPS.
 
 Talk to the bot without WhatsApp through the simulator (development only):
 
@@ -223,15 +234,6 @@ Talk to the bot without WhatsApp through the simulator (development only):
 curl -s -X POST localhost:8000/dev/simulate -H 'content-type: application/json' \
   -d '{"phone":"6281234500001","text":"halo"}'
 ```
-
-Credit a customer's balance as an admin (idempotent per `idempotency_key`):
-
-```bash
-curl -s -X POST localhost:8000/admin/topups -H "X-Admin-Key: $ADMIN_API_KEY" -H 'content-type: application/json' \
-  -d '{"phone":"6281234500001","amount":50000,"idempotency_key":"transfer-0001","reason":"bank transfer"}'
-```
-
-Other admin calls: `POST /admin/cutoff/{YYYY-MM-DD}` charges that day's orders once the cut-off has passed, and `POST /admin/conversations/{phone}/close-handover` gives a conversation back to the bot.
 
 To use the real WhatsApp Cloud API, set `WHATSAPP_ENABLED=true` and the `WHATSAPP_*` values in `.env` and point the Meta webhook at `/webhooks/whatsapp`. This has not been tested against a real number.
 
@@ -243,7 +245,7 @@ npm install
 npm run dev                # http://localhost:5173, /api is proxied to port 8000
 ```
 
-Set `API_PROXY_TARGET` to point the dev proxy at another API address.
+Sign in with the user you created. Set `API_PROXY_TARGET` to point the dev proxy at another API address.
 
 ### Tests
 
@@ -256,7 +258,7 @@ The backend tests recreate the schema in the `bekalin_test` database (set `TEST_
 
 ### Deployment
 
-Build the panel with `npm run build` and serve `admin/dist` as static files; run the API behind a reverse proxy with PostgreSQL and, later, Redis. Containerisation is done by hand on the VPS and is not part of this repository.
+Build the panel with `npm run build` and serve `admin/dist` as static files from the same origin as the API (the session cookie is `SameSite=Strict`); run the API behind a reverse proxy with PostgreSQL and, later, Redis. Containerisation is done by hand on the VPS and is not part of this repository.
 
 ## Author
 

@@ -184,16 +184,24 @@ Nama usaha, logo, dan warna aksen; paket, menu, harga, dan daftar alergen; jam b
 
 ## Status
 
-Inti Fase 1 sudah dikerjakan di backend dan dicakup 63 tes (buku besar, pesanan dan batas jam, percakapan, API):
+Inti Fase 1 dan panel admin pertama sudah dikerjakan, dicakup 98 tes backend dan 26 tes panel:
 
+**Backend**
 - Skema PostgreSQL dengan migrasi Alembic; buku besar hanya bisa ditambah dan diseimbangkan saat commit oleh trigger database, bukan hanya oleh kode aplikasi.
 - Buku besar saldo double-entry dengan top-up, penagihan, dan refund yang idempoten, plus tes properti yang memutar ulang urutan operasi apa pun ke saldo yang sama.
 - Pesanan dengan aturan batas jam: harga dikunci saat memesan, satu pesanan aktif per pelanggan, paket, dan hari, penagihan saat batas jam, dan pesanan yang belum terbayar dilepas, bukan diproduksi.
 - Mesin percakapan terpandu (daftar, pesan, lewati, saldo, riwayat, serah ke admin, berhenti pengingat) dengan konfirmasi sebelum apa pun yang mengubah pesanan.
 - Adaptor WhatsApp Cloud API (jabat tangan webhook, cek tanda tangan, de-duplikasi kiriman ulang, kirim) yang mati secara bawaan, dan simulator untuk pengembangan.
-- Endpoint admin untuk top-up, menjalankan batas jam, dan menutup serah-terima, dilindungi kunci admin sementara dan dicatat di log audit.
+- Login panel sungguhan: hash kata sandi scrypt, cookie sesi bertanda tangan `HttpOnly` `SameSite=Strict`, header permintaan wajib terhadap permintaan lintas situs, penguncian setelah lima kali gagal login, pencabutan sesi saat keluar, dan peran yang ditegakkan di server. Pemilik pertama dibuat dari baris perintah, sehingga instalasi baru tidak buntu.
 
-Belum ada: layar panel admin (`admin/` masih kerangka), adaptor penyedia pembayaran, langganan, jeda dan lanjut, peramalan produksi, voucher, tugas Redis dan Dramatiq (batas jam sementara dipicu lewat panggilan admin), dan pengujian dengan nomor WhatsApp sungguhan.
+**Panel admin** (`admin/`, Vue 3)
+- Dasbor (porsi besok dan grafik 7 hari, jumlah pelanggan, total saldo, batas jam berikutnya, percakapan yang menunggu manusia), pelanggan dengan pencarian dan halaman detail (saldo, buku besar, pesanan), formulir top-up dengan langkah konfirmasi dan kunci idempotensi yang aman diulang, pesanan per hari dan status dengan penjalanan batas jam yang dikonfirmasi, percakapan yang diserahkan, paket (pemilik mengubah, admin hanya melihat), dan log audit khusus pemilik.
+- Tema terang dan gelap, gaya fokus papan ketik, dan tata letak yang berfungsi di ponsel.
+- Aksi yang menyentuh uang selalu meminta konfirmasi, dan log audit mencatat siapa melakukan apa.
+
+**Peran di panel:** pemilik (semuanya) dan admin (pelanggan, top-up sampai `ADMIN_TOPUP_LIMIT`, pesanan, batas jam, percakapan; paket hanya baca; tanpa log audit). Peran juru masak dan kurir bisa masuk tetapi belum punya halaman.
+
+Belum ada: adaptor penyedia pembayaran, langganan, jeda dan lanjut, peramalan produksi dan lembar produksi juru masak, rute kurir, voucher, layar manajemen pengguna (pengguna dibuat dari baris perintah), tugas Redis dan Dramatiq (batas jam sementara dijalankan dari panel), dan pengujian dengan nomor WhatsApp sungguhan. Panel diperiksa manual di browser terhadap API lokal; belum ada tes browser otomatis.
 
 ## Memulai
 
@@ -211,11 +219,14 @@ cd backend
 uv venv .venv
 VIRTUAL_ENV=.venv uv sync --active
 scripts/dev-db.sh start                       # PostgreSQL lokal, data di .dev-db/ (di-gitignore)
-cp .env.example .env                          # lalu isi ADMIN_API_KEY dengan nilai acak panjang
+cp .env.example .env
 .venv/bin/python -m alembic upgrade head
 .venv/bin/python -m bekalin_api.seed          # dua paket contoh, hanya pengembangan
+.venv/bin/python -m bekalin_api.create_user --username <name> --role owner   # meminta kata sandi (minimal 10 karakter)
 .venv/bin/uvicorn bekalin_api.main:app --reload   # http://127.0.0.1:8000  (kesehatan: /health)
 ```
+
+Di development, `SESSION_SECRET` kosong memakai rahasia sekali pakai per proses (sesi berakhir saat server dimulai ulang). Di luar development server menolak menandatangani sesi sampai `SESSION_SECRET` diisi nilai acak panjang, dan `COOKIE_SECURE=true` perlu diisi di belakang HTTPS.
 
 Berbicara dengan bot tanpa WhatsApp lewat simulator (hanya pengembangan):
 
@@ -223,15 +234,6 @@ Berbicara dengan bot tanpa WhatsApp lewat simulator (hanya pengembangan):
 curl -s -X POST localhost:8000/dev/simulate -H 'content-type: application/json' \
   -d '{"phone":"6281234500001","text":"halo"}'
 ```
-
-Tambah saldo pelanggan sebagai admin (idempoten per `idempotency_key`):
-
-```bash
-curl -s -X POST localhost:8000/admin/topups -H "X-Admin-Key: $ADMIN_API_KEY" -H 'content-type: application/json' \
-  -d '{"phone":"6281234500001","amount":50000,"idempotency_key":"transfer-0001","reason":"transfer bank"}'
-```
-
-Panggilan admin lain: `POST /admin/cutoff/{YYYY-MM-DD}` menagih pesanan hari itu setelah batas jam lewat, dan `POST /admin/conversations/{phone}/close-handover` mengembalikan percakapan ke bot.
 
 Untuk memakai WhatsApp Cloud API sungguhan, isi `WHATSAPP_ENABLED=true` dan nilai `WHATSAPP_*` di `.env`, lalu arahkan webhook Meta ke `/webhooks/whatsapp`. Ini belum diuji dengan nomor sungguhan.
 
@@ -243,7 +245,7 @@ npm install
 npm run dev                # http://localhost:5173, /api diteruskan ke port 8000
 ```
 
-Isi `API_PROXY_TARGET` untuk mengarahkan proxy pengembangan ke alamat API lain.
+Masuk dengan pengguna yang Anda buat. Isi `API_PROXY_TARGET` untuk mengarahkan proxy pengembangan ke alamat API lain.
 
 ### Tes
 
@@ -256,7 +258,7 @@ Tes backend membuat ulang skema di database `bekalin_test` (isi `TEST_DATABASE_U
 
 ### Penerapan
 
-Bangun panel dengan `npm run build` dan sajikan `admin/dist` sebagai berkas statis; jalankan API di belakang reverse proxy dengan PostgreSQL dan, nanti, Redis. Kontainerisasi dibuat manual di VPS dan bukan bagian repositori ini.
+Bangun panel dengan `npm run build` dan sajikan `admin/dist` sebagai berkas statis dari origin yang sama dengan API (cookie sesi `SameSite=Strict`); jalankan API di belakang reverse proxy dengan PostgreSQL dan, nanti, Redis. Kontainerisasi dibuat manual di VPS dan bukan bagian repositori ini.
 
 ## Penulis
 
