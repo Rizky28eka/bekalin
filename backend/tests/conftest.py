@@ -17,7 +17,7 @@ TABLES = (
     "audit_log, referrals, voucher_redemptions, vouchers, deliveries, payments, reminders_sent, "
     "production_runs, forecast_overrides, recipe_lines, ingredients, inbound_messages, conversations, "
     "orders, subscriptions, kitchen_closures, ledger_entries, ledger_transactions, ledger_accounts, "
-    "plans, customers, delivery_zones, delivery_slots, users"
+    "plan_variants, plans, customers, delivery_zones, delivery_slots, users"
 )
 
 

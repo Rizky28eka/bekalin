@@ -34,6 +34,7 @@ class Customer(Base):
     zone_id: Mapped[int | None] = mapped_column(ForeignKey("delivery_zones.id"))
     slot_id: Mapped[int | None] = mapped_column(ForeignKey("delivery_slots.id"))
     referral_code: Mapped[str | None] = mapped_column(String, unique=True)
+    allergies: Mapped[list[str]] = mapped_column(ARRAY(String), default=list)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
@@ -89,6 +90,7 @@ class Order(Base):
     status: Mapped[str] = mapped_column(String, default="placed")
     charge_txn_id: Mapped[int | None] = mapped_column(ForeignKey("ledger_transactions.id"))
     subscription_id: Mapped[int | None] = mapped_column(ForeignKey("subscriptions.id"))
+    variant_id: Mapped[int | None] = mapped_column(ForeignKey("plan_variants.id"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
@@ -162,6 +164,7 @@ class Subscription(Base):
     quantity: Mapped[int] = mapped_column(Integer)
     status: Mapped[str] = mapped_column(String, default="active")
     paused_until: Mapped[date | None] = mapped_column(Date)
+    variant_id: Mapped[int | None] = mapped_column(ForeignKey("plan_variants.id"))
     start_date: Mapped[date] = mapped_column(Date)
     end_date: Mapped[date | None] = mapped_column(Date)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
@@ -191,6 +194,7 @@ class Ingredient(Base):
     supplier: Mapped[str | None] = mapped_column(String)
     stock: Mapped[int] = mapped_column(BigInteger, default=0)
     active: Mapped[bool] = mapped_column(Boolean, default=True)
+    allergens: Mapped[list[str]] = mapped_column(ARRAY(String), default=list)
 
 
 class RecipeLine(Base):
@@ -318,3 +322,12 @@ class Referral(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     rewarded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     reward: Mapped[int | None] = mapped_column(BigInteger)
+
+
+class PlanVariant(Base):
+    __tablename__ = "plan_variants"
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    plan_id: Mapped[int] = mapped_column(ForeignKey("plans.id"))
+    name: Mapped[str] = mapped_column(String)
+    active: Mapped[bool] = mapped_column(Boolean, default=True)

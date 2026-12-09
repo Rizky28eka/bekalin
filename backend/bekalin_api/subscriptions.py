@@ -17,7 +17,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from bekalin_api import orders
+from bekalin_api import allergens, orders
 from bekalin_api.config import get_settings
 from bekalin_api.models import (
     ACTIVE_ORDER_STATUSES,
@@ -162,7 +162,7 @@ def generate_orders(
                 order = Order(
                     customer_id=sub.customer_id, plan_id=sub.plan_id, delivery_date=d,
                     quantity=sub.quantity, unit_price=plan.daily_price, status="placed",
-                    subscription_id=sub.id,
+                    subscription_id=sub.id, variant_id=sub.variant_id,
                 )  # fmt: skip
                 try:
                     with session.begin_nested():
@@ -204,14 +204,18 @@ def _validate(weekdays: list[int], quantity: int) -> list[int]:
 
 def create_subscription(
     session: Session, customer: Customer, plan: Plan, weekdays: list[int], quantity: int,
-    *, now: datetime | None = None, end_date: date | None = None,
+    *, now: datetime | None = None, end_date: date | None = None, variant_id: int | None = None,
 ) -> Subscription:  # fmt: skip
     now = now or orders.now_local()
     days = _validate(weekdays, quantity)
     if not plan.active:
         raise SubscriptionError("paket tidak aktif")
+    try:
+        allergens.check_variant(session, plan, variant_id)
+    except allergens.AllergenError as exc:
+        raise SubscriptionError(str(exc)) from exc
     sub = Subscription(
-        customer_id=customer.id, plan_id=plan.id, weekdays=days, quantity=quantity,
+        variant_id=variant_id, customer_id=customer.id, plan_id=plan.id, weekdays=days, quantity=quantity,
         status="active", start_date=first_orderable_date(now), end_date=end_date,
     )  # fmt: skip
     try:

@@ -8,7 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from bekalin_api import ledger
+from bekalin_api import allergens, ledger
 from bekalin_api.config import Settings, get_settings
 from bekalin_api.models import Customer, KitchenClosure, Order, Plan
 
@@ -68,6 +68,7 @@ def place_order(
     quantity: int,
     *,
     now: datetime | None = None,
+    variant_id: int | None = None,
 ) -> Order:
     now = now or now_local()
     if not plan.active:
@@ -79,7 +80,12 @@ def place_order(
     closure = session.get(KitchenClosure, delivery_date)
     if closure is not None:
         raise KitchenClosed(f"dapur tutup pada {delivery_date}: {closure.reason}")
+    try:
+        allergens.check_variant(session, plan, variant_id)
+    except allergens.AllergenError as exc:
+        raise OrderError(str(exc)) from exc
     order = Order(
+        variant_id=variant_id,
         customer_id=customer.id,
         plan_id=plan.id,
         delivery_date=delivery_date,
