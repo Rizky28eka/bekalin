@@ -184,7 +184,7 @@ Business name, logo and accent colour; plans, menus, prices and allergen lists; 
 
 ## Status
 
-Phases 1 to 3 (core, subscriptions and pause, production and forecasting) are implemented, with the admin panel, and covered by 211 backend tests and 50 panel tests:
+Phases 1 to 3 (core, subscriptions and pause, production and forecasting) are implemented, with the admin panel, and covered by 230 backend tests and 53 panel tests:
 
 **Backend**
 - PostgreSQL schema with Alembic migrations; the ledger is append-only and balanced at commit by database triggers, not only by application code.
@@ -213,6 +213,13 @@ Phases 1 to 3 (core, subscriptions and pause, production and forecasting) are im
 - Every customer message (reminders and cut-off results) goes through one place that follows the WhatsApp rule: free text inside 24 hours of the customer's last message, otherwise a single approved template (`WHATSAPP_TEMPLATE_NAME`, one body variable) carrying the same text.
 - The template has to be created and approved in Meta Business Manager before real use; this was only tested against a mocked Graph API.
 
+**Payments** (Phase 5)
+- A customer asks to top up in chat (menu 8 or `ISI SALDO`, amounts like `50000` or `50rb`). The system creates a `pending` request with a unique reference code (`BKL…`), an expiry and the transfer instructions from `PAYMENT_INSTRUCTIONS`.
+- Payments arrive at `POST /webhooks/payment`, signed with HMAC-SHA256 of the body in `X-Signature` (`PAYMENT_WEBHOOK_SECRET`; off unless `PAYMENT_ENABLED`). A matching code and amount credits the balance through the ledger and tells the customer.
+- Idempotent: the provider's event id is unique and the ledger idempotency key derives from it, so repeated or simultaneous callbacks never credit twice (also covered by a late payment after the request expired, which still credits).
+- Nothing doubtful is credited automatically: an unknown code, a different amount or a second payment for an already-paid code goes to an **unmatched queue**. In the panel, an admin assigns it to a customer (above `ADMIN_TOPUP_LIMIT` only the owner can) or closes it with a reason (for example refunded to the sender). Every decision is audited.
+- This is the adapter contract, not a gateway integration: mapping a specific provider (virtual account, QRIS) to the webhook payload and its signature scheme is still to do, and nothing was tested against a real provider or bank.
+
 **Admin panel** (`admin/`, Vue 3)
 - Dashboard (tomorrow's portions and a 7-day chart, customer count, total balances, next cut-off, conversations waiting for a human, active and paused subscriptions), customers with search and a detail page (balance, ledger, orders), a top-up form with a confirmation step and a retry-safe idempotency key, orders by day and status with a confirmed cut-off run, handed-over conversations, subscriptions (pause, resume, stop and edit, with confirmation), kitchen closures (owner closes and reopens, admin reads), plans (owner edits, admin reads), production (forecast, owner overrides, the cook records output, shopping list), ingredients and recipes, and an owner-only audit log.
 - Light and dark themes, keyboard-focus styles, and a layout that works on a phone.
@@ -220,7 +227,7 @@ Phases 1 to 3 (core, subscriptions and pause, production and forecasting) are im
 
 **Roles in the panel:** owner (everything) and admin (customers, top-ups up to `ADMIN_TOPUP_LIMIT`, orders, cut-off, conversations; read-only plans, recipes and the 7-day forecast; no audit log). The cook sees only the production sheet and ingredients, records output and stock, and gets no customer, balance or revenue data (enforced by the API, and the panel menu shows only the kitchen pages). The courier role can sign in but has no pages yet.
 
-Not done yet: payment-provider adapter, a distinction between weekly and monthly plans (a subscription is a weekday pattern for now), allergy matching and minimum-order rules, delivery-notice messages, allergy flags and variants on the production sheet, forecast accuracy and waste reports, courier routes, vouchers, user management screens (users are created from the command line), Redis and Dramatiq (the scheduler runs in the API process), and any test against a real WhatsApp number. The panel was checked by hand in a browser against the local API; there are no automated browser tests yet.
+Not done yet: a real payment-gateway mapping (virtual account, QRIS), a distinction between weekly and monthly plans (a subscription is a weekday pattern for now), allergy matching and minimum-order rules, delivery-notice messages, allergy flags and variants on the production sheet, forecast accuracy and waste reports, courier routes, vouchers, user management screens (users are created from the command line), Redis and Dramatiq (the scheduler runs in the API process), and any test against a real WhatsApp number. The panel was checked by hand in a browser against the local API; there are no automated browser tests yet.
 
 ## Getting started
 

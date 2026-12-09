@@ -184,7 +184,7 @@ Nama usaha, logo, dan warna aksen; paket, menu, harga, dan daftar alergen; jam b
 
 ## Status
 
-Fase 1 sampai 3 (inti, langganan dan jeda, produksi dan peramalan) sudah dikerjakan beserta panel admin, dicakup 211 tes backend dan 50 tes panel:
+Fase 1 sampai 3 (inti, langganan dan jeda, produksi dan peramalan) sudah dikerjakan beserta panel admin, dicakup 230 tes backend dan 53 tes panel:
 
 **Backend**
 - Skema PostgreSQL dengan migrasi Alembic; buku besar hanya bisa ditambah dan diseimbangkan saat commit oleh trigger database, bukan hanya oleh kode aplikasi.
@@ -213,6 +213,13 @@ Fase 1 sampai 3 (inti, langganan dan jeda, produksi dan peramalan) sudah dikerja
 - Semua pesan ke pelanggan (pengingat dan hasil penagihan) lewat satu tempat yang mengikuti aturan WhatsApp: teks bebas dalam 24 jam sejak pesan terakhir pelanggan, selain itu satu templat yang disetujui (`WHATSAPP_TEMPLATE_NAME`, satu variabel isi) berisi teks yang sama.
 - Templat harus dibuat dan disetujui di Meta Business Manager sebelum dipakai sungguhan; ini baru diuji terhadap Graph API tiruan.
 
+**Pembayaran** (Fase 5)
+- Pelanggan meminta isi saldo lewat chat (menu 8 atau `ISI SALDO`, nominal seperti `50000` atau `50rb`). Sistem membuat permintaan `pending` dengan kode referensi unik (`BKL…`), batas waktu, dan instruksi transfer dari `PAYMENT_INSTRUCTIONS`.
+- Pembayaran masuk ke `POST /webhooks/payment`, bertanda tangan HMAC-SHA256 dari badan permintaan di `X-Signature` (`PAYMENT_WEBHOOK_SECRET`; mati kecuali `PAYMENT_ENABLED`). Kode dan jumlah yang cocok menambah saldo lewat buku besar dan memberi tahu pelanggan.
+- Idempoten: id kejadian penyedia unik dan kunci idempotensi buku besar diturunkan darinya, sehingga callback berulang atau bersamaan tidak pernah mengkredit dua kali (pembayaran terlambat setelah permintaan kedaluwarsa tetap dikreditkan).
+- Yang meragukan tidak dikreditkan otomatis: kode tidak dikenal, jumlah beda, atau pembayaran kedua untuk kode yang sudah dibayar masuk **antrean tak cocok**. Di panel, admin mencocokkannya ke pelanggan (di atas `ADMIN_TOPUP_LIMIT` hanya pemilik) atau menutupnya dengan alasan (mis. dikembalikan ke pengirim). Setiap keputusan diaudit.
+- Ini kontrak adaptor, bukan integrasi gerbang: memetakan penyedia tertentu (virtual account, QRIS) ke isi webhook dan skema tanda tangannya belum dikerjakan, dan belum ada uji dengan penyedia atau bank sungguhan.
+
 **Panel admin** (`admin/`, Vue 3)
 - Dasbor (porsi besok dan grafik 7 hari, jumlah pelanggan, total saldo, batas jam berikutnya, percakapan yang menunggu manusia, langganan aktif dan dijeda), pelanggan dengan pencarian dan halaman detail (saldo, buku besar, pesanan), formulir top-up dengan langkah konfirmasi dan kunci idempotensi yang aman diulang, pesanan per hari dan status dengan penjalanan batas jam yang dikonfirmasi, percakapan yang diserahkan, langganan (jeda, lanjut, berhenti, dan ubah, dengan konfirmasi), hari libur dapur (pemilik menutup dan membuka, admin melihat), paket (pemilik mengubah, admin hanya melihat), produksi (perkiraan, koreksi pemilik, juru masak mencatat hasil, daftar belanja), bahan dan resep, dan log audit khusus pemilik.
 - Tema terang dan gelap, gaya fokus papan ketik, dan tata letak yang berfungsi di ponsel.
@@ -220,7 +227,7 @@ Fase 1 sampai 3 (inti, langganan dan jeda, produksi dan peramalan) sudah dikerja
 
 **Peran di panel:** pemilik (semuanya) dan admin (pelanggan, top-up sampai `ADMIN_TOPUP_LIMIT`, pesanan, batas jam, percakapan; paket, resep, dan perkiraan 7 hari hanya baca; tanpa log audit). Juru masak hanya melihat lembar produksi dan bahan, mencatat hasil dan stok, dan tidak mendapat data pelanggan, saldo, atau pendapatan (ditegakkan oleh API, dan menu panel hanya menampilkan halaman dapur). Peran kurir bisa masuk tetapi belum punya halaman.
 
-Belum ada: adaptor penyedia pembayaran, pembedaan paket mingguan dan bulanan (langganan sementara berupa pola hari), pencocokan alergi dan aturan minimum pesanan, pesan pemberitahuan pengiriman, penanda alergi dan varian di lembar produksi, laporan akurasi perkiraan dan sisa masakan, rute kurir, voucher, layar manajemen pengguna (pengguna dibuat dari baris perintah), Redis dan Dramatiq (penjadwal berjalan di proses API), dan pengujian dengan nomor WhatsApp sungguhan. Panel diperiksa manual di browser terhadap API lokal; belum ada tes browser otomatis.
+Belum ada: pemetaan gerbang pembayaran sungguhan (virtual account, QRIS), pembedaan paket mingguan dan bulanan (langganan sementara berupa pola hari), pencocokan alergi dan aturan minimum pesanan, pesan pemberitahuan pengiriman, penanda alergi dan varian di lembar produksi, laporan akurasi perkiraan dan sisa masakan, rute kurir, voucher, layar manajemen pengguna (pengguna dibuat dari baris perintah), Redis dan Dramatiq (penjadwal berjalan di proses API), dan pengujian dengan nomor WhatsApp sungguhan. Panel diperiksa manual di browser terhadap API lokal; belum ada tes browser otomatis.
 
 ## Memulai
 
