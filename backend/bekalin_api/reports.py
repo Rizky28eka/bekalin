@@ -10,7 +10,16 @@ from datetime import date, timedelta
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from bekalin_api.models import Customer, Order, Plan, ProductionRun, Subscription
+from bekalin_api.models import (
+    Customer,
+    LedgerAccount,
+    LedgerEntry,
+    LedgerTransaction,
+    Order,
+    Plan,
+    ProductionRun,
+    Subscription,
+)
 
 MAX_DAYS = 92
 
@@ -96,6 +105,13 @@ def build(session: Session, start: date, end: date) -> dict:
         "portions_produced": sum(a["produced"] for a in per_plan.values()),
         "waste": sum(d["waste"] for d in daily),
     }
+    promo = session.scalar(
+        select(func.coalesce(-func.sum(LedgerEntry.amount), 0))
+        .join(LedgerAccount, LedgerAccount.id == LedgerEntry.account_id)
+        .join(LedgerTransaction, LedgerTransaction.id == LedgerEntry.transaction_id)
+        .where(LedgerAccount.code == "promo", func.date(LedgerTransaction.created_at).between(start, end))
+    )
+    summary["promo_cost"] = int(promo or 0)  # bonus voucher dan hadiah referral yang diberikan
     produced_total = summary["portions_produced"]
     summary["waste_percent"] = round(100 * summary["waste"] / produced_total, 1) if produced_total else None
 

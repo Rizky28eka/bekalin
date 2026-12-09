@@ -209,4 +209,14 @@ def record_result(
             )
         except Exception:
             log.exception("gagal memberi tahu pelanggan %s soal pengiriman gagal", outcome.customer.id)
+    if outcome.reward is not None:
+        r = outcome.reward
+        try:
+            text = (
+                f"Kiriman pertama {r.referred.name} berhasil. "
+                f"Saldo Anda bertambah {conversation.rp(r.referrer_amount)} sebagai hadiah referral."
+            )
+            messaging.send(session, channel, r.referrer, text)
+        except Exception:
+            log.exception("gagal memberi tahu pengajak %s soal hadiah referral", r.referrer.id)
     return delivery.route_sheet(session, order.delivery_date)

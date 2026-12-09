@@ -143,6 +143,12 @@ def process_payment(session: Session, channel: Channel, data: PaymentIn) -> dict
             f"Pembayaran {conversation.rp(data.amount)} sudah masuk. "
             f"Saldo Anda sekarang {conversation.rp(balance)}."
         )
+        if result.bonus:
+            text = text.replace(
+                "sudah masuk.", f"sudah masuk, plus bonus voucher {conversation.rp(result.bonus)}."
+            )
+        elif result.bonus_note:
+            text += f" ({result.bonus_note})"
         try:
             messaging.send(session, channel, result.customer, text)
         except Exception:

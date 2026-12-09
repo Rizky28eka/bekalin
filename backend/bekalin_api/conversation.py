@@ -10,7 +10,7 @@ from datetime import date, datetime, timedelta
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from bekalin_api import ledger, orders, payments, subscriptions
+from bekalin_api import ledger, orders, payments, referrals, subscriptions, vouchers
 from bekalin_api.config import get_settings
 from bekalin_api.models import Conversation, Customer, KitchenClosure, Order, Plan, Subscription
 
@@ -61,7 +61,7 @@ def menu(customer: Customer) -> str:
     return (
         f"Halo {customer.name}! Balas angka atau kata:\n"
         "1. Pesan\n2. Pesanan saya\n3. Lewati pesanan\n4. Saldo\n5. Riwayat\n"
-        "6. Langganan\n7. Bicara dengan admin\n8. Isi saldo\n"
+        "6. Langganan\n7. Bicara dengan admin\n8. Isi saldo\n9. Ajak teman (referral)\n"
         "Ketik STOP untuk berhenti menerima pengingat."
     )
 
@@ -148,6 +148,7 @@ def handle_message(session: Session, phone: str, text: str, *, now: datetime | N
         "pause_confirm": _pause_confirm,
         "stop_confirm": _stop_confirm,
         "topup_amount": _topup_amount,
+        "topup_voucher": _topup_voucher,
     }.get(conv.state, _idle)
     replies = handler(session, conv, customer, word, now)
     if conv.state in ("idle", "offer_human") and replies and replies[0].startswith("__unknown__"):
@@ -239,6 +240,21 @@ def _idle(session, conv, customer, word, now):
         return _sub_command(session, conv, customer, "stop", None, now)
     if word == "7":
         return _handover(conv, now)
+    if word in ("9", "referral", "ajak teman"):
+        code = referrals.ensure_code(session, customer)
+        s = get_settings()
+        reward = f"Anda dapat saldo {rp(s.referral_reward)} setelah kiriman pertama teman Anda berhasil."
+        return [
+            f"Kode referral Anda: {code}. Teman baru bisa mengetik REFERRAL {code} sebelum "
+            f"pesanan pertamanya. {reward}"
+        ]
+    referral_cmd = re.fullmatch(r"(?:kode\s+)?referral\s+(\S+)", word)
+    if referral_cmd:
+        try:
+            referrer = referrals.apply(session, customer, referral_cmd.group(1))
+        except referrals.ReferralError as exc:
+            return [f"Tidak bisa: {exc}."]
+        return [f"Kode referral dari {referrer.name} dipakai. Selamat bergabung!"]
     if word in ("8", "isi saldo", "isi", "topup", "top up"):
         if not get_settings().payment_enabled:
             return ["Isi saldo dilakukan lewat admin. Ketik ADMIN, saldo masuk setelah dikonfirmasi."]
@@ -577,9 +593,26 @@ def _topup_amount(session, conv, customer, word, now):
     amount = parse_amount(word)
     if amount is None:
         return ["Nominal tidak terbaca. Ketik angka saja, mis. 50000 atau 50rb, atau BATAL."]
+    if vouchers.any_active(session, now.date()):
+        _set(conv, "topup_voucher", amount=amount)
+        return ["Punya kode voucher? Ketik kodenya, atau TIDAK untuk lanjut tanpa voucher."]
+    return _create_topup(session, conv, customer, amount, None, now)
+
+
+def _topup_voucher(session, conv, customer, word, now):
+    amount = conv.context.get("amount", 0)
+    code = None if word in ("tidak", "t", "skip", "lewati", "-") else word
+    return _create_topup(session, conv, customer, amount, code, now)
+
+
+def _create_topup(session, conv, customer, amount, code, now):
     try:
-        payment = payments.create_request(session, customer, amount, now=now)
+        payment = payments.create_request(session, customer, amount, now=now, voucher_code=code)
     except payments.PaymentError as exc:
+        if code:
+            return [
+                f"Voucher tidak bisa dipakai: {exc}. Ketik kode lain, atau TIDAK untuk lanjut tanpa voucher."
+            ]
         return [f"Tidak bisa: {exc}. Ketik nominal lain, atau BATAL."]
     _set(conv, "idle")
     return [
