@@ -57,5 +57,5 @@ footer { border-top: 1px solid var(--line); margin-top: 56px; padding: 26px 24px
   .shot { grid-template-columns: 1fr; max-height: 260px; } .side { display: none; } .cols { grid-template-columns: 1fr; } .cols .panel:nth-child(n+2) { display: none; }
 }
 
-.theme { border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 999px; padding: 8px 16px; font: inherit; font-size: .9rem; font-weight: 600; cursor: pointer; }
+.theme { margin-left: 14px; border: 1px solid var(--line); background: transparent; color: var(--muted); border-radius: 999px; padding: 5px 14px; font: inherit; font-size: .85rem; font-weight: 600; cursor: pointer; }
 .theme:hover { border-color: var(--accent); } .theme:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
