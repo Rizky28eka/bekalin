@@ -1,10 +1,28 @@
+import asyncio
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager, suppress
+
 from fastapi import FastAPI
 
 from bekalin_api.api import router
 from bekalin_api.config import get_settings
 from bekalin_api.panel import router as panel_router
+from bekalin_api.scheduler import run_forever
 
-app = FastAPI(title=get_settings().app_name)
+
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    task = asyncio.create_task(run_forever()) if get_settings().scheduler_enabled else None
+    try:
+        yield
+    finally:
+        if task is not None:
+            task.cancel()
+            with suppress(asyncio.CancelledError):
+                await task
+
+
+app = FastAPI(title=get_settings().app_name, lifespan=lifespan)
 app.include_router(router)
 app.include_router(panel_router)
 

@@ -6,7 +6,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from bekalin_api import auth, conversation, ledger, orders
+from bekalin_api import auth, closures, conversation, ledger, orders, subscriptions
 from bekalin_api.channels import Channel, get_channel
 from bekalin_api.config import Settings, get_settings
 from bekalin_api.db import get_session
@@ -16,11 +16,13 @@ from bekalin_api.models import (
     AuditLog,
     Conversation,
     Customer,
+    KitchenClosure,
     LedgerAccount,
     LedgerEntry,
     LedgerTransaction,
     Order,
     Plan,
+    Subscription,
     User,
 )
 
@@ -138,6 +140,14 @@ def dashboard(user: User = Depends(panel_user), session: Session = Depends(get_s
             **{s: by_status.get(s, 0) for s in ("placed", "confirmed", "released", "skipped")},
             "portions": int(portions.get(tomorrow, 0) or 0),
         },
+        "subscriptions_active": session.scalar(
+            select(func.count()).select_from(Subscription).where(Subscription.status == "active")
+        )
+        or 0,
+        "subscriptions_paused": session.scalar(
+            select(func.count()).select_from(Subscription).where(Subscription.status == "paused")
+        )
+        or 0,
         "handed_over": session.scalar(
             select(func.count()).select_from(Conversation).where(Conversation.handed_over)
         )
@@ -216,6 +226,7 @@ def customer_detail(
             {"amount": a, "kind": k, "reason": r, "created_at": c.isoformat()} for a, k, r, c in entries
         ],
         "orders": [_order_row(session, o) for o in recent],
+        "subscriptions": [_sub_row(session, s) for s in subscriptions.open_subscriptions(session, customer)],
     }
 
 
@@ -462,3 +473,211 @@ def list_audit(
         }
         for a in rows
     ]
+
+
+# ---- langganan ----------------------------------------------------------------------------------
+
+
+def _sub_row(session: Session, sub: Subscription) -> dict:
+    plan = session.get(Plan, sub.plan_id)
+    customer = session.get(Customer, sub.customer_id)
+    return {
+        "id": sub.id, "customer": customer.name, "customer_id": customer.id, "plan": plan.name,
+        "plan_id": plan.id, "weekdays": list(sub.weekdays),
+        "weekdays_label": subscriptions.describe_weekdays(list(sub.weekdays)), "quantity": sub.quantity,
+        "status": sub.status, "paused_until": sub.paused_until.isoformat() if sub.paused_until else None,
+        "start_date": sub.start_date.isoformat(),
+        "end_date": sub.end_date.isoformat() if sub.end_date else None,
+    }  # fmt: skip
+
+
+def _get_sub(session: Session, sub_id: int) -> Subscription:
+    sub = session.get(Subscription, sub_id)
+    if sub is None:
+        raise HTTPException(status_code=404, detail="langganan tidak ditemukan")
+    return sub
+
+
+def _tell(session: Session, channel: Channel, sub: Subscription, text: str) -> None:
+    channel.send_text(session.get(Customer, sub.customer_id).phone, text)
+
+
+@router.get("/subscriptions")
+def list_subscriptions(
+    status: str | None = Query(default=None, max_length=10),
+    user: User = Depends(panel_user),
+    session: Session = Depends(get_session),
+) -> list[dict]:
+    stmt = select(Subscription).order_by(Subscription.id.desc()).limit(500)
+    if status:
+        stmt = stmt.where(Subscription.status == status)
+    return [_sub_row(session, s) for s in session.scalars(stmt)]
+
+
+class SubscriptionIn(BaseModel):
+    customer_id: int
+    plan_id: int
+    weekdays: list[int] = Field(min_length=1, max_length=7)
+    quantity: int = Field(ge=1, le=50)
+
+
+class SubscriptionPatch(BaseModel):
+    plan_id: int | None = None
+    weekdays: list[int] | None = Field(default=None, min_length=1, max_length=7)
+    quantity: int | None = Field(default=None, ge=1, le=50)
+
+
+class PauseIn(BaseModel):
+    until: date | None = None
+
+
+def _wrap(call):
+    try:
+        return call()
+    except subscriptions.DuplicateSubscription as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except subscriptions.InvalidPause as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except subscriptions.SubscriptionError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@router.post("/subscriptions")
+def create_subscription(
+    data: SubscriptionIn, user: User = Depends(panel_user), session: Session = Depends(get_session)
+) -> dict:
+    customer = session.get(Customer, data.customer_id)
+    plan = session.get(Plan, data.plan_id)
+    if customer is None or plan is None:
+        raise HTTPException(status_code=404, detail="pelanggan atau paket tidak ditemukan")
+    try:
+        sub = subscriptions.create_subscription(session, customer, plan, data.weekdays, data.quantity)
+    except subscriptions.DuplicateSubscription as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except subscriptions.SubscriptionError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    audit(session, user.username, "subscription_create", subscription=sub.id, customer_id=customer.id)
+    return _sub_row(session, sub)
+
+
+@router.patch("/subscriptions/{sub_id}")
+def update_subscription(
+    sub_id: int, data: SubscriptionPatch, user: User = Depends(panel_user),
+    session: Session = Depends(get_session),
+) -> dict:  # fmt: skip
+    sub = _get_sub(session, sub_id)
+    plan = session.get(Plan, data.plan_id) if data.plan_id else None
+    if data.plan_id and plan is None:
+        raise HTTPException(status_code=404, detail="paket tidak ditemukan")
+    try:
+        subscriptions.update(session, sub, plan=plan, weekdays=data.weekdays, quantity=data.quantity)
+    except subscriptions.DuplicateSubscription as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except subscriptions.SubscriptionError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    audit(
+        session,
+        user.username,
+        "subscription_update",
+        subscription=sub.id,
+        changes=data.model_dump(exclude_none=True),
+    )
+    return _sub_row(session, sub)
+
+
+@router.post("/subscriptions/{sub_id}/pause")
+def pause_subscription(
+    sub_id: int, data: PauseIn, user: User = Depends(panel_user), session: Session = Depends(get_session),
+    channel: Channel = Depends(get_channel),
+) -> dict:  # fmt: skip
+    sub = _get_sub(session, sub_id)
+    cancelled = _wrap(lambda: subscriptions.pause(session, sub, data.until))
+    audit(session, user.username, "subscription_pause", subscription=sub.id,
+          until=data.until.isoformat() if data.until else None, cancelled=cancelled)  # fmt: skip
+    end = f"sampai {conversation.fmt_date(data.until)}" if data.until else "sampai Anda mengetik LANJUT"
+    _tell(session, channel, sub, f"Langganan Anda dijeda oleh admin {end}. {cancelled} pesanan dibatalkan.")
+    return {**_sub_row(session, sub), "cancelled": cancelled}
+
+
+@router.post("/subscriptions/{sub_id}/resume")
+def resume_subscription(
+    sub_id: int, user: User = Depends(panel_user), session: Session = Depends(get_session),
+    channel: Channel = Depends(get_channel),
+) -> dict:  # fmt: skip
+    sub = _get_sub(session, sub_id)
+    _wrap(lambda: subscriptions.resume(session, sub))
+    audit(session, user.username, "subscription_resume", subscription=sub.id)
+    _tell(session, channel, sub, "Langganan Anda dilanjutkan oleh admin.")
+    return _sub_row(session, sub)
+
+
+@router.post("/subscriptions/{sub_id}/stop")
+def stop_subscription(
+    sub_id: int, user: User = Depends(panel_user), session: Session = Depends(get_session),
+    channel: Channel = Depends(get_channel),
+) -> dict:  # fmt: skip
+    sub = _get_sub(session, sub_id)
+    cancelled = _wrap(lambda: subscriptions.stop(session, sub))
+    audit(session, user.username, "subscription_stop", subscription=sub.id, cancelled=cancelled)
+    _tell(session, channel, sub, f"Langganan Anda dihentikan oleh admin. {cancelled} pesanan dibatalkan.")
+    return {**_sub_row(session, sub), "cancelled": cancelled}
+
+
+@router.post("/orders/generate")
+def generate_orders(
+    user: User = Depends(panel_user), session: Session = Depends(get_session)
+) -> dict[str, int]:
+    return {"created": len(subscriptions.generate_orders(session))}
+
+
+# ---- hari libur dapur -----------------------------------------------------------------------------
+
+
+class ClosureIn(BaseModel):
+    date: date
+    reason: str = Field(min_length=3, max_length=200)
+
+
+@router.get("/closures")
+def list_closures(user: User = Depends(panel_user), session: Session = Depends(get_session)) -> list[dict]:
+    since = orders.now_local().date() - timedelta(days=30)
+    rows = session.scalars(
+        select(KitchenClosure)
+        .where(KitchenClosure.delivery_date >= since)
+        .order_by(KitchenClosure.delivery_date)
+    )
+    return [
+        {"date": c.delivery_date.isoformat(), "reason": c.reason, "created_by": c.created_by} for c in rows
+    ]
+
+
+@router.post("/closures")
+def close_day(
+    data: ClosureIn, user: User = Depends(owner_only), session: Session = Depends(get_session),
+    channel: Channel = Depends(get_channel),
+) -> dict:  # fmt: skip
+    try:
+        result = closures.close_day(session, data.date, data.reason, actor=user.username)
+    except closures.ClosureExists as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except closures.ClosureError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    day = conversation.fmt_date(data.date)
+    for customer in result.customers:
+        refund = result.refunds.get(customer.id, 0)
+        text = f"Dapur tutup pada {day}: {data.reason.strip()}. Pesanan Anda untuk hari itu dibatalkan"
+        text += f", {conversation.rp(refund)} dikembalikan ke saldo." if refund else "."
+        channel.send_text(customer.phone, text)
+    audit(session, user.username, "closure_create", date=data.date.isoformat(), reason=data.reason,
+          cancelled=result.cancelled_orders, refunded=result.refunded_total)  # fmt: skip
+    return {"cancelled_orders": result.cancelled_orders, "refunded_total": result.refunded_total}
+
+
+@router.delete("/closures/{day}")
+def reopen_day(day: date, user: User = Depends(owner_only), session: Session = Depends(get_session)) -> dict:
+    try:
+        restored = closures.reopen_day(session, day)
+    except closures.ClosureNotFound as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    audit(session, user.username, "closure_remove", date=day.isoformat(), restored=len(restored))
+    return {"restored": len(restored)}
