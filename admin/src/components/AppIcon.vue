@@ -15,6 +15,7 @@ const paths: Record<string, string> = {
   chart: 'M4 20V4M4 20h16M8 16v-5M12 16V8M16 16v-3',
   truck: 'M3 6h11v10H3V6zM14 9h4l3 3v4h-7V9zM7 19a1.5 1.5 0 100-3 1.5 1.5 0 000 3zM17 19a1.5 1.5 0 100-3 1.5 1.5 0 000 3z',
   pin: 'M12 21s7-6 7-11a7 7 0 10-14 0c0 5 7 11 7 11zM12 12a2 2 0 100-4 2 2 0 000 4z',
+  gift: 'M4 11h16v9H4v-9zM3 7h18v4H3V7zM12 7v13M12 7c-2 0-4-1-4-2.5S10 2 12 5c2-3 4-1.5 4 0S14 7 12 7z',
   out: 'M10 4H5v16h5M15 8l4 4-4 4M9 12h10',
 }
 defineProps<{ name: keyof typeof paths | string }>()

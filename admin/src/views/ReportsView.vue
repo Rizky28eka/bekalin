@@ -9,7 +9,7 @@ import { useLoad } from '../useLoad'
 interface Daily { date: string; orders: number; portions_sold: number; portions_produced: number | null; waste: number; revenue: number }
 interface Report {
   from: string; to: string
-  summary: { revenue: number; portions_sold: number; portions_produced: number; waste: number; waste_percent: number | null }
+  summary: { promo_cost: number; revenue: number; portions_sold: number; portions_produced: number; waste: number; waste_percent: number | null }
   daily: Daily[]
   plans: { plan: string; sold: number; revenue: number; produced: number; waste: number }[]
   accuracy: { rows: { date: string; plan: string; target: number; actual: number; error: number }[]; count: number; mean_abs_error: number | null; bias: number | null; mean_abs_percent: number | null }
@@ -49,7 +49,7 @@ const bias = computed(() => {
 
   <template v-if="data">
     <div class="grid-2">
-      <KpiCard tone="teal" label="Pendapatan" :value="rupiah(data.summary.revenue)" :hint="`${data.summary.portions_sold} porsi terjual`" />
+      <KpiCard tone="teal" label="Pendapatan" :value="rupiah(data.summary.revenue)" :hint="`${data.summary.portions_sold} porsi terjual · biaya promo ${rupiah(data.summary.promo_cost)}`" />
       <KpiCard tone="blue" label="Pelanggan aktif" :value="String(data.customers.active)" :hint="`${data.customers.new} baru, ${data.customers.active_subscriptions} langganan aktif`" />
     </div>
     <div class="grid-2">

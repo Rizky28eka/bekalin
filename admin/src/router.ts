@@ -16,6 +16,7 @@ export const routes = [
   { path: '/zona', name: 'zones', component: () => import('./views/ZonesView.vue') },
   { path: '/pembayaran', name: 'payments', component: () => import('./views/PaymentsView.vue') },
   { path: '/laporan', name: 'reports', component: () => import('./views/ReportsView.vue') },
+  { path: '/voucher', name: 'vouchers', component: () => import('./views/VouchersView.vue') },
   { path: '/paket', name: 'plans', component: () => import('./views/PlansView.vue') },
   { path: '/pengguna', name: 'users', component: () => import('./views/UsersView.vue'), meta: { roles: ['owner'] } },
   { path: '/audit', name: 'audit', component: () => import('./views/AuditView.vue'), meta: { roles: ['owner'] } },

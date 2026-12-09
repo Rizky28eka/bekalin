@@ -43,6 +43,7 @@ async function signOut() {
           <p class="nav-group">Usaha</p>
           <RouterLink :to="{ name: 'reports' }"><AppIcon name="chart" /> Laporan</RouterLink>
           <RouterLink :to="{ name: 'payments' }"><AppIcon name="wallet" /> Pembayaran</RouterLink>
+          <RouterLink :to="{ name: 'vouchers' }"><AppIcon name="gift" /> Voucher</RouterLink>
           <RouterLink :to="{ name: 'plans' }"><AppIcon name="tag" /> Paket</RouterLink>
           <RouterLink :to="{ name: 'zones' }"><AppIcon name="pin" /> Zona dan jadwal</RouterLink>
           <RouterLink :to="{ name: 'closures' }"><AppIcon name="calendar" /> Hari libur dapur</RouterLink>

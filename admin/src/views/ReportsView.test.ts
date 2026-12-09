@@ -7,7 +7,7 @@ afterEach(() => vi.unstubAllGlobals())
 
 const report = {
   from: '2026-12-01', to: '2026-12-02',
-  summary: { revenue: 100000, portions_sold: 8, portions_produced: 10, waste: 2, waste_percent: 20 },
+  summary: { promo_cost: 12000, revenue: 100000, portions_sold: 8, portions_produced: 10, waste: 2, waste_percent: 20 },
   daily: [{ date: '2026-12-01', orders: 2, portions_sold: 8, portions_produced: 10, waste: 2, revenue: 100000 }],
   plans: [{ plan: 'Sarapan', sold: 8, revenue: 100000, produced: 10, waste: 2 }],
   accuracy: { rows: [{ date: '2026-12-01', plan: 'Sarapan', target: 10, actual: 8, error: 2 }], count: 1, mean_abs_error: 2, bias: 2, mean_abs_percent: 25 },
@@ -24,6 +24,7 @@ it('menampilkan ringkasan, sisa masakan, dan akurasi dengan bahasa yang jelas', 
   expect(text).toContain('20%')
   expect(text).toContain('2 dari 10 porsi dimasak')
   expect(text).toContain('Rp 15.000')
+  expect(text).toContain('biaya promo Rp 12.000')
   expect(text).toContain('dimasak 2 porsi lebih banyak')
   expect(calls[0].path).toMatch(/^\/reports\?from=\d{4}-\d\d-\d\d&to=\d{4}-\d\d-\d\d$/)
 })
