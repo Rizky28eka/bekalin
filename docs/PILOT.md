@@ -59,9 +59,10 @@ Pasang manual (tanpa skrip): buat `/etc/bekalin/env` dari `backend/.env.example`
 
 ## 3. Pasang WhatsApp
 
-1. Di Meta Business Manager, buat aplikasi WhatsApp Business Platform dan catat nomor, token permanen, dan app secret.
-2. Daftarkan webhook `https://DOMAIN/webhooks/whatsapp` dengan verify token yang sama dengan `.env`, dan langganan pesan masuk.
-3. Buat satu **templat pesan** (kategori *Utility*, bahasa Indonesia) bernama `bekalin_notifikasi`. Meta menolak templat yang diawali atau diakhiri variabel, jadi pakai:
+1. Di Meta Business Manager, buat aplikasi WhatsApp Business Platform. Catat tiga nilai: **Phone number ID**,
+   **access token permanen** (System User), dan **app secret** (App settings > Basic).
+2. Buat satu **templat pesan** (kategori *Utility*, bahasa Indonesia) bernama `bekalin_notifikasi`. Meta menolak
+   templat yang diawali atau diakhiri variabel, jadi pakai:
 
    ```text
    Pemberitahuan dari Bekalin: {{1}} Terima kasih.
@@ -69,7 +70,19 @@ Pasang manual (tanpa skrip): buat `/etc/bekalin/env` dari `backend/.env.example`
 
    Contoh isi variabel untuk pengajuan: `Pesanan Jum, 11 Des 2026 terkonfirmasi dan ditagih dari saldo.`
    Sistem hanya mengirim satu variabel itu, jadi satu templat cukup untuk semua pesan di luar jendela 24 jam.
-4. Tunggu persetujuan. Tanpa templat yang disetujui, pesan ke pelanggan di luar jendela 24 jam gagal (dicatat di log, tidak membatalkan penagihan).
+3. Di server, jalankan skrip (nilai rahasia diminta lewat prompt tersembunyi, tidak tersimpan di riwayat shell):
+
+   ```bash
+   ssh -t root@179.67.230.109 'bash /opt/bekalin/deploy/set-whatsapp.sh'
+   ```
+
+   Skrip menyimpan nilai ke `/etc/bekalin/env`, membuat verify token acak, memulai ulang layanan, lalu menguji
+   jabat tangan webhook (token benar dijawab, token salah ditolak 403, permintaan tanpa tanda tangan ditolak
+   401). Bila ada yang gagal, konfigurasi lama dikembalikan otomatis.
+4. Di Meta (WhatsApp > Configuration > Webhook) isi **Callback URL** `https://bekalin.hellobolo.id/webhooks/whatsapp`
+   dan **Verify token** yang dicetak skrip, klik *Verify and save*, lalu langganan field `messages`.
+5. Tunggu persetujuan templat. Tanpa templat yang disetujui, pesan ke pelanggan di luar jendela 24 jam gagal
+   (dicatat di log, tidak membatalkan penagihan).
 
 ## 4. Pasang pembayaran
 
