@@ -19,17 +19,6 @@ router = APIRouter()
 log = logging.getLogger("bekalin.payments")
 
 
-def require_admin(
-    x_admin_key: str | None = Header(default=None), settings: Settings = Depends(get_settings)
-) -> str:
-    """Kunci admin sementara untuk fase 1. Kosong di konfigurasi berarti endpoint admin mati."""
-    if not settings.admin_api_key:
-        raise HTTPException(status_code=404)
-    if not x_admin_key or not hmac.compare_digest(x_admin_key, settings.admin_api_key):
-        raise HTTPException(status_code=401, detail="kunci admin salah")
-    return "admin-key"
-
-
 def audit(session: Session, actor: str, action: str, **details: object) -> None:
     session.add(AuditLog(actor=actor, action=action, details=details))
 

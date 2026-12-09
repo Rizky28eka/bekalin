@@ -62,3 +62,25 @@ class Settings(BaseSettings):
 @lru_cache
 def get_settings() -> Settings:
     return Settings()
+
+
+def production_problems(s: Settings) -> list[str]:
+    """Pengaturan yang berbahaya atau tidak lengkap bila ENVIRONMENT bukan development."""
+    if s.environment == "development":
+        return []
+    problems = []
+    if len(s.session_secret) < 32:
+        problems.append("SESSION_SECRET wajib diisi acak minimal 32 karakter")
+    if not s.cookie_secure:
+        problems.append("COOKIE_SECURE harus true (panel wajib lewat HTTPS)")
+    if s.whatsapp_enabled and not all(
+        [s.whatsapp_verify_token, s.whatsapp_app_secret, s.whatsapp_token, s.whatsapp_phone_number_id]
+    ):
+        problems.append("WHATSAPP_ENABLED=true butuh VERIFY_TOKEN, APP_SECRET, TOKEN, dan PHONE_NUMBER_ID")
+    if s.payment_enabled and len(s.payment_webhook_secret) < 16:
+        problems.append("PAYMENT_ENABLED=true butuh PAYMENT_WEBHOOK_SECRET minimal 16 karakter")
+    if s.payment_enabled and not s.payment_instructions:
+        problems.append("PAYMENT_ENABLED=true butuh PAYMENT_INSTRUCTIONS (tujuan transfer untuk pelanggan)")
+    if s.failed_delivery_rule not in ("refund", "charge"):
+        problems.append("FAILED_DELIVERY_RULE harus refund atau charge")
+    return problems
