@@ -12,6 +12,9 @@ export const session = reactive({ user: null as User | null, ready: false })
 export const PANEL_ROLES = ['owner', 'admin']
 
 export const canUsePanel = () => !!session.user && PANEL_ROLES.includes(session.user.role)
+/** Juru masak hanya membuka halaman dapur (produksi dan bahan); pemilik dan admin juga boleh. */
+export const isCook = () => session.user?.role === 'cook'
+export const canUseKitchen = () => canUsePanel() || isCook()
 
 export async function loadSession(): Promise<void> {
   try {

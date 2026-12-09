@@ -1,5 +1,5 @@
 import { createRouter, createWebHistory, type RouterHistory } from 'vue-router'
-import { canUsePanel, loadSession, session } from './session'
+import { canUsePanel, isCook, loadSession, session } from './session'
 
 export const routes = [
   { path: '/masuk', name: 'login', component: () => import('./views/LoginView.vue'), meta: { public: true } },
@@ -10,6 +10,8 @@ export const routes = [
   { path: '/percakapan', name: 'conversations', component: () => import('./views/ConversationsView.vue') },
   { path: '/langganan', name: 'subscriptions', component: () => import('./views/SubscriptionsView.vue') },
   { path: '/hari-libur', name: 'closures', component: () => import('./views/ClosuresView.vue') },
+  { path: '/produksi', name: 'production', component: () => import('./views/ProductionView.vue'), meta: { kitchen: true } },
+  { path: '/bahan', name: 'ingredients', component: () => import('./views/IngredientsView.vue'), meta: { kitchen: true } },
   { path: '/paket', name: 'plans', component: () => import('./views/PlansView.vue') },
   { path: '/audit', name: 'audit', component: () => import('./views/AuditView.vue'), meta: { roles: ['owner'] } },
   { path: '/tanpa-akses', name: 'no-access', component: () => import('./views/NoAccessView.vue'), meta: { anyUser: true } },
@@ -22,9 +24,10 @@ export function makeRouter(history: RouterHistory = createWebHistory()) {
     if (!session.ready) await loadSession()
     const isPublic = to.meta.public === true
     if (!session.user) return isPublic ? true : { name: 'login' }
-    if (isPublic) return canUsePanel() ? { name: 'dashboard' } : { name: 'no-access' }
+    const home = canUsePanel() ? 'dashboard' : isCook() ? 'production' : 'no-access'
+    if (isPublic) return { name: home }
     if (to.meta.anyUser) return true
-    if (!canUsePanel()) return { name: 'no-access' }
+    if (!canUsePanel()) return isCook() && to.meta.kitchen === true ? true : { name: home }
     const roles = to.meta.roles as string[] | undefined
     if (roles && !roles.includes(session.user.role)) return { name: 'dashboard' }
     return true

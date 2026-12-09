@@ -14,8 +14,8 @@ async function signOut() {
     <div class="login-card">
       <h1>Belum ada akses</h1>
       <p>
-        Peran <strong>{{ session.user?.role }}</strong> belum punya halaman di panel ini. Daftar produksi dan rute
-        pengiriman menyusul di fase berikutnya.
+        Peran <strong>{{ session.user?.role }}</strong> belum punya halaman di panel ini. Rute
+        pengiriman untuk kurir menyusul di fase berikutnya.
       </p>
       <button class="btn block" type="button" @click="signOut">Keluar</button>
     </div>

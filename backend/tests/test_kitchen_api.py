@@ -185,3 +185,13 @@ def test_owner_sets_the_safety_margin_on_a_plan(owner, plan):
     r = owner.patch(f"/api/plans/{plan.id}", json={"safety_margin_percent": 8})
     assert r.status_code == 200 and r.json()["safety_margin_percent"] == 8
     assert owner.patch(f"/api/plans/{plan.id}", json={"safety_margin_percent": 80}).status_code == 422
+
+
+def test_recipes_overview_is_open_to_the_cook_without_prices(owner, cook, plan):
+    rice = make_ingredient(owner)
+    owner.put(
+        f"/api/plans/{plan.id}/recipe", json={"lines": [{"ingredient_id": rice["id"], "quantity": 100}]}
+    )
+    rows = cook.get("/api/recipes").json()
+    assert rows[0]["name"] == "Sarapan" and rows[0]["lines"][0]["name"] == "Beras"
+    assert "daily_price" not in rows[0] and "15000" not in str(rows)

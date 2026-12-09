@@ -176,3 +176,6 @@ fieldset.days legend { font-size: 0.85rem; font-weight: 600; padding: 0 6px; }
   .page-head h1 { font-size: 1.3rem; }
 }
 @media (prefers-reduced-motion: no-preference) { .btn, .sidebar nav a { transition: background 0.15s, filter 0.15s; } }
+
+.shopping { background: var(--surface-2); border-radius: 8px; padding: 14px; margin: 0 0 12px; white-space: pre-wrap; font-family: ui-monospace, monospace; font-size: 0.85rem; }
+.narrow { width: 90px; text-align: right; }

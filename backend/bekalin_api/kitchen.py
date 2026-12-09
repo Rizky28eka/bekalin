@@ -178,6 +178,22 @@ def _recipe(session: Session, plan: Plan) -> list[dict]:
     ]
 
 
+@router.get("/recipes")
+def list_recipes(user: User = Depends(kitchen_user), session: Session = Depends(get_session)) -> list[dict]:
+    """Semua paket dengan resepnya. Tanpa harga, agar juru masak tidak perlu melihat data keuangan."""
+    return [
+        {
+            "plan_id": p.id,
+            "code": p.code,
+            "name": p.name,
+            "active": p.active,
+            "safety_margin_percent": p.safety_margin_percent,
+            "lines": _recipe(session, p),
+        }
+        for p in session.scalars(select(Plan).order_by(Plan.id))
+    ]
+
+
 @router.get("/plans/{plan_id}/recipe")
 def get_recipe(
     plan_id: int, user: User = Depends(kitchen_user), session: Session = Depends(get_session)
