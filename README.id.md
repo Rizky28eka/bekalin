@@ -184,7 +184,7 @@ Nama usaha, logo, dan warna aksen; paket, menu, harga, dan daftar alergen; jam b
 
 ## Status
 
-Fase 1 sampai 3 (inti, langganan dan jeda, produksi dan peramalan) sudah dikerjakan beserta panel admin, dicakup 196 tes backend dan 50 tes panel:
+Fase 1 sampai 3 (inti, langganan dan jeda, produksi dan peramalan) sudah dikerjakan beserta panel admin, dicakup 201 tes backend dan 50 tes panel:
 
 **Backend**
 - Skema PostgreSQL dengan migrasi Alembic; buku besar hanya bisa ditambah dan diseimbangkan saat commit oleh trigger database, bukan hanya oleh kode aplikasi.
@@ -199,7 +199,7 @@ Fase 1 sampai 3 (inti, langganan dan jeda, produksi dan peramalan) sudah dikerja
 - `SKIP BESOK` melewati satu hari dan diingat (tidak dibuat ulang). `JEDA` menjeda sampai tanggal tertentu (hari itu dikirim lagi) atau tanpa batas; `LANJUT` melanjutkan dengan satu pesan; `BERHENTI LANGGANAN` berhenti permanen. Jeda dan berhenti meminta konfirmasi, dan apa pun yang batas jamnya sudah lewat tidak diubah atau dibatalkan.
 - Perubahan jumlah, hari, atau paket berlaku mulai batas jam berikutnya; hari yang sudah ditagih tetap dengan nilai lamanya.
 - Hari libur dapur: pemilik menutup satu hari, pesanan belum bayar hari itu dibatalkan, yang sudah ditagih dikembalikan penuh, pesanan langganan tidak dibuat untuk hari itu, dan setiap pelanggan terdampak menerima pesan WhatsApp berisi alasan dan pengembalian. Membuka kembali memulihkan pesanan langganan.
-- Penjadwal di dalam proses API (idempoten, aman dengan beberapa proses) menjaga jendela 7 hari tetap terisi; panel juga bisa memicunya.
+- Penjadwal di dalam proses API (idempoten, aman dengan beberapa proses) menjaga jendela 7 hari tetap terisi dan, tiap menit, menagih semua hari yang batas jamnya sudah lewat, termasuk hari yang terlewat saat layanan mati. Penagihan di-commit lebih dulu dan pesan ke pelanggan dikirim sesudahnya, sehingga kegagalan WhatsApp tidak membatalkan tagihan; log audit mencatat pelakunya sebagai `sistem`. Tombol di panel tetap ada sebagai cadangan manual.
 
 **Produksi dan peramalan** (Fase 3)
 - Bahan (satuan `g`, `ml`, atau `pcs`, pemasok, stok) dan resep per paket: takaran per porsi ditambah persentase susut. Takaran berupa bilangan bulat dalam satuan bahan, sehingga tidak ada pembulatan ganda.
@@ -215,7 +215,7 @@ Fase 1 sampai 3 (inti, langganan dan jeda, produksi dan peramalan) sudah dikerja
 
 **Peran di panel:** pemilik (semuanya) dan admin (pelanggan, top-up sampai `ADMIN_TOPUP_LIMIT`, pesanan, batas jam, percakapan; paket, resep, dan perkiraan 7 hari hanya baca; tanpa log audit). Juru masak hanya melihat lembar produksi dan bahan, mencatat hasil dan stok, dan tidak mendapat data pelanggan, saldo, atau pendapatan (ditegakkan oleh API, dan menu panel hanya menampilkan halaman dapur). Peran kurir bisa masuk tetapi belum punya halaman.
 
-Belum ada: adaptor penyedia pembayaran, pembedaan paket mingguan dan bulanan (langganan sementara berupa pola hari), pencocokan alergi dan aturan minimum pesanan, pesan templat pengingat dan saldo rendah serta jendela 24 jam WhatsApp, penanda alergi dan varian di lembar produksi, laporan akurasi perkiraan dan sisa masakan, rute kurir, voucher, layar manajemen pengguna (pengguna dibuat dari baris perintah), Redis dan Dramatiq (pembuatan pesanan berjalan di proses API, dan batas jam masih dijalankan dari panel), dan pengujian dengan nomor WhatsApp sungguhan. Panel diperiksa manual di browser terhadap API lokal; belum ada tes browser otomatis.
+Belum ada: adaptor penyedia pembayaran, pembedaan paket mingguan dan bulanan (langganan sementara berupa pola hari), pencocokan alergi dan aturan minimum pesanan, pesan templat pengingat dan saldo rendah serta jendela 24 jam WhatsApp, penanda alergi dan varian di lembar produksi, laporan akurasi perkiraan dan sisa masakan, rute kurir, voucher, layar manajemen pengguna (pengguna dibuat dari baris perintah), Redis dan Dramatiq (penjadwal berjalan di proses API), dan pengujian dengan nomor WhatsApp sungguhan. Panel diperiksa manual di browser terhadap API lokal; belum ada tes browser otomatis.
 
 ## Memulai
 

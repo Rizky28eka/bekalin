@@ -184,7 +184,7 @@ Business name, logo and accent colour; plans, menus, prices and allergen lists; 
 
 ## Status
 
-Phases 1 to 3 (core, subscriptions and pause, production and forecasting) are implemented, with the admin panel, and covered by 196 backend tests and 50 panel tests:
+Phases 1 to 3 (core, subscriptions and pause, production and forecasting) are implemented, with the admin panel, and covered by 201 backend tests and 50 panel tests:
 
 **Backend**
 - PostgreSQL schema with Alembic migrations; the ledger is append-only and balanced at commit by database triggers, not only by application code.
@@ -199,7 +199,7 @@ Phases 1 to 3 (core, subscriptions and pause, production and forecasting) are im
 - `SKIP BESOK` skips one day and is remembered (it is not re-created). `JEDA` pauses until a date (that day is delivered again) or without an end date; `LANJUT` resumes in one message; `BERHENTI LANGGANAN` stops for good. Pause and stop ask for confirmation, and nothing already past its cut-off is changed or cancelled.
 - A change to quantity, days or plan applies from the next cut-off; days already charged keep their old values.
 - Kitchen closures: the owner closes a day, unpaid orders for it are cancelled, charged ones are refunded in full, subscription orders are not generated for it, and every affected customer gets a WhatsApp message with the reason and any refund. Reopening restores the subscription orders.
-- An in-process scheduler (idempotent, safe with several API processes) keeps the 7-day window filled; the panel can also trigger it.
+- An in-process scheduler (idempotent, safe with several API processes) keeps the 7-day window filled and, every minute, charges every day whose cut-off has passed, including days missed while the service was down. The charge is committed first and the customer message is sent afterwards, so a WhatsApp failure never undoes a charge; the audit log records the actor as `sistem`. The panel button remains as a manual fallback.
 
 **Production and forecasting** (Phase 3)
 - Ingredients (unit `g`, `ml` or `pcs`, supplier, stock) and a recipe per plan: quantity per portion plus a waste percentage. Quantities are whole numbers in the ingredient's unit, so nothing is rounded twice.
@@ -215,7 +215,7 @@ Phases 1 to 3 (core, subscriptions and pause, production and forecasting) are im
 
 **Roles in the panel:** owner (everything) and admin (customers, top-ups up to `ADMIN_TOPUP_LIMIT`, orders, cut-off, conversations; read-only plans, recipes and the 7-day forecast; no audit log). The cook sees only the production sheet and ingredients, records output and stock, and gets no customer, balance or revenue data (enforced by the API, and the panel menu shows only the kitchen pages). The courier role can sign in but has no pages yet.
 
-Not done yet: payment-provider adapter, a distinction between weekly and monthly plans (a subscription is a weekday pattern for now), allergy matching and minimum-order rules, reminder and low-balance template messages and the 24-hour WhatsApp window, allergy flags and variants on the production sheet, forecast accuracy and waste reports, courier routes, vouchers, user management screens (users are created from the command line), Redis and Dramatiq (order generation runs in the API process, and the cut-off is still started from the panel), and any test against a real WhatsApp number. The panel was checked by hand in a browser against the local API; there are no automated browser tests yet.
+Not done yet: payment-provider adapter, a distinction between weekly and monthly plans (a subscription is a weekday pattern for now), allergy matching and minimum-order rules, reminder and low-balance template messages and the 24-hour WhatsApp window, allergy flags and variants on the production sheet, forecast accuracy and waste reports, courier routes, vouchers, user management screens (users are created from the command line), Redis and Dramatiq (the scheduler runs in the API process), and any test against a real WhatsApp number. The panel was checked by hand in a browser against the local API; there are no automated browser tests yet.
 
 ## Getting started
 
