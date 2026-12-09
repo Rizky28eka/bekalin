@@ -1,21 +1,18 @@
 import hashlib
 import hmac
 import json
-from datetime import date, datetime
 from zoneinfo import ZoneInfo
 
 import pytest
 from fastapi.testclient import TestClient
 
-from bekalin_api import ledger, orders
 from bekalin_api.channels import get_channel, get_simulator
 from bekalin_api.channels.whatsapp import WhatsAppCloudChannel, parse_webhook, verify_signature
 from bekalin_api.config import get_settings
 from bekalin_api.main import app
-from bekalin_api.models import Customer, InboundMessage, Plan
+from bekalin_api.models import Customer, InboundMessage
 
 client = TestClient(app)
-ADMIN = {"X-Admin-Key": "test-admin-key"}
 WIB = ZoneInfo("Asia/Jakarta")
 
 
@@ -41,84 +38,6 @@ def test_simulate_runs_a_conversation(session):
 
 def test_simulate_validates_phone():
     assert client.post("/dev/simulate", json={"phone": "abc", "text": "x"}).status_code == 422
-
-
-def test_admin_endpoints_need_the_key(customer):
-    body = {
-        "phone": customer.phone,
-        "amount": 10000,
-        "idempotency_key": "pay-0001",
-        "reason": "tes",
-    }
-    assert client.post("/admin/topups", json=body).status_code == 401
-    assert client.post("/admin/topups", json=body, headers={"X-Admin-Key": "salah"}).status_code == 401
-
-
-def test_admin_topup_is_idempotent_and_notifies(session, customer):
-    body = {
-        "phone": customer.phone,
-        "amount": 25000,
-        "idempotency_key": "pay-0001",
-        "reason": "qris",
-    }
-    first = client.post("/admin/topups", json=body, headers=ADMIN)
-    second = client.post("/admin/topups", json=body, headers=ADMIN)
-    assert first.status_code == second.status_code == 200
-    assert first.json()["transaction_id"] == second.json()["transaction_id"]
-    assert second.json()["balance"] == 25000
-    session.expire_all()
-    assert ledger.customer_balance(session, customer) == 25000
-
-
-def test_admin_topup_same_key_other_amount_conflicts(customer):
-    body = {
-        "phone": customer.phone,
-        "amount": 25000,
-        "idempotency_key": "pay-0001",
-        "reason": "qris",
-    }
-    client.post("/admin/topups", json=body, headers=ADMIN)
-    body["amount"] = 30000
-    assert client.post("/admin/topups", json=body, headers=ADMIN).status_code == 409
-
-
-def test_admin_topup_unknown_customer_is_404():
-    body = {
-        "phone": "6289999999999",
-        "amount": 1000,
-        "idempotency_key": "pay-0001",
-        "reason": "tes",
-    }
-    assert client.post("/admin/topups", json=body, headers=ADMIN).status_code == 404
-
-
-def test_cutoff_endpoint_charges_and_notifies(session, customer):
-    plan = Plan(code="sarapan", name="Sarapan", meal_type="breakfast", daily_price=15000)
-    session.add(plan)
-    session.flush()
-    ledger.top_up(session, customer, 15000, idempotency_key="pay-0001", reason="x")
-    past = date(2026, 1, 15)
-    orders.place_order(session, customer, plan, past, 1, now=datetime(2026, 1, 10, 8, tzinfo=WIB))
-    session.commit()
-    response = client.post(f"/admin/cutoff/{past}", headers=ADMIN)
-    assert response.status_code == 200
-    assert response.json()["results"][0]["outcome"] == "confirmed"
-    assert any("terkonfirmasi" in text for _, text in get_simulator().outbox)
-
-
-def test_cutoff_endpoint_refuses_before_cutoff():
-    assert client.post("/admin/cutoff/2099-01-01", headers=ADMIN).status_code == 409
-
-
-def test_close_handover_resets_conversation(session):
-    client.post("/dev/simulate", json={"phone": "6281200000042", "text": "halo"})
-    client.post("/dev/simulate", json={"phone": "6281200000042", "text": "Ani"})
-    client.post("/dev/simulate", json={"phone": "6281200000042", "text": "admin"})
-    assert (
-        client.post("/dev/simulate", json={"phone": "6281200000042", "text": "halo"}).json()["replies"] == []
-    )
-    assert client.post("/admin/conversations/6281200000042/close-handover", headers=ADMIN).status_code == 200
-    assert client.post("/dev/simulate", json={"phone": "6281200000042", "text": "halo"}).json()["replies"]
 
 
 # ---- WhatsApp -----------------------------------------------------------------------------------

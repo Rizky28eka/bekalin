@@ -1,18 +1,16 @@
 import hmac
-from datetime import date
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, Response
 from pydantic import BaseModel, Field
-from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from bekalin_api import conversation, ledger, orders
+from bekalin_api import conversation
 from bekalin_api.channels import Channel, get_channel
 from bekalin_api.channels.whatsapp import parse_webhook, verify_signature
 from bekalin_api.config import Settings, get_settings
 from bekalin_api.db import get_session
-from bekalin_api.models import AuditLog, Conversation, Customer, InboundMessage
+from bekalin_api.models import AuditLog, InboundMessage
 
 router = APIRouter()
 
@@ -109,86 +107,3 @@ def simulate(
     if settings.environment != "development":
         raise HTTPException(status_code=404)
     return {"replies": conversation.handle_message(session, data.phone, data.text)}
-
-
-# ---- Admin -----------------------------------------------------------------------------------
-
-
-class TopUpIn(BaseModel):
-    phone: str = Field(pattern=r"^\d{8,15}$")
-    amount: int = Field(gt=0, le=10_000_000)
-    idempotency_key: str = Field(min_length=6, max_length=100)
-    reason: str = Field(min_length=3, max_length=200)
-
-
-@router.post("/admin/topups")
-def admin_topup(
-    data: TopUpIn,
-    actor: str = Depends(require_admin),
-    session: Session = Depends(get_session),
-    channel: Channel = Depends(get_channel),
-) -> dict[str, int]:
-    customer = session.scalar(select(Customer).where(Customer.phone == data.phone))
-    if customer is None:
-        raise HTTPException(status_code=404, detail="pelanggan tidak ditemukan")
-    try:
-        txn = ledger.top_up(
-            session, customer, data.amount, idempotency_key=data.idempotency_key, reason=data.reason
-        )
-    except ledger.IdempotencyConflict as exc:
-        raise HTTPException(status_code=409, detail=str(exc)) from exc
-    audit(
-        session,
-        actor,
-        "topup",
-        phone=data.phone,
-        amount=data.amount,
-        txn=txn.id,
-        reason=data.reason,
-    )
-    balance = ledger.customer_balance(session, customer)
-    channel.send_text(
-        data.phone,
-        f"Saldo Anda bertambah {conversation.rp(data.amount)}. Saldo sekarang {conversation.rp(balance)}.",
-    )
-    return {"transaction_id": txn.id, "balance": balance}
-
-
-@router.post("/admin/conversations/{phone}/close-handover")
-def close_handover(
-    phone: str, actor: str = Depends(require_admin), session: Session = Depends(get_session)
-) -> dict[str, bool]:
-    conv = session.scalar(select(Conversation).where(Conversation.phone == phone))
-    if conv is None:
-        raise HTTPException(status_code=404)
-    conv.handed_over = False
-    conv.state, conv.context = "idle", {}
-    audit(session, actor, "close_handover", phone=phone)
-    return {"handed_over": False}
-
-
-@router.post("/admin/cutoff/{delivery_date}")
-def run_cutoff(
-    delivery_date: date,
-    actor: str = Depends(require_admin),
-    session: Session = Depends(get_session),
-    channel: Channel = Depends(get_channel),
-) -> dict[str, list[dict[str, object]]]:
-    try:
-        results = orders.close_cutoff(session, delivery_date)
-    except orders.CutoffNotReached as exc:
-        raise HTTPException(status_code=409, detail=str(exc)) from exc
-    for r in results:
-        customer = session.get(Customer, r.customer_id)
-        if customer.opted_out_reminders and r.outcome == "confirmed":
-            continue
-        if r.outcome == "confirmed":
-            text = f"Pesanan {conversation.fmt_date(delivery_date)} terkonfirmasi dan ditagih dari saldo."
-        else:
-            text = (
-                f"Pesanan {conversation.fmt_date(delivery_date)} dilepas karena saldo kurang. "
-                "Isi saldo lalu pesan lagi bila masih ingin."
-            )
-        channel.send_text(customer.phone, text)
-    audit(session, actor, "cutoff", date=delivery_date.isoformat(), count=len(results))
-    return {"results": [{"order_id": r.order_id, "outcome": r.outcome} for r in results]}
