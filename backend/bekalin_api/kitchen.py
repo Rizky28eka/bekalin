@@ -12,10 +12,19 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from bekalin_api import auth, orders, production
+from bekalin_api import allergens, auth, orders, production
 from bekalin_api.db import get_session
-from bekalin_api.models import INGREDIENT_UNITS, ForecastOverride, Ingredient, Plan, RecipeLine, User
-from bekalin_api.panel import audit
+from bekalin_api.models import (
+    INGREDIENT_UNITS,
+    Customer,
+    ForecastOverride,
+    Ingredient,
+    Plan,
+    PlanVariant,
+    RecipeLine,
+    User,
+)
+from bekalin_api.panel import audit, panel_user
 
 router = APIRouter(prefix="/api", dependencies=[Depends(auth.csrf_guard)])
 
@@ -39,6 +48,13 @@ def _ingredient(session: Session, ingredient_id: int) -> Ingredient:
     return ing
 
 
+def _valid_allergens(codes: list[str]) -> list[str]:
+    try:
+        return allergens.validate(codes)
+    except allergens.AllergenError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
 def _problem(exc: production.ProductionError) -> HTTPException:
     return HTTPException(status_code=422, detail=str(exc))
 
@@ -51,16 +67,19 @@ class IngredientIn(BaseModel):
     unit: str
     supplier: str | None = Field(default=None, max_length=60)
     stock: int = Field(default=0, ge=0, le=100_000_000)
+    allergens: list[str] = Field(default_factory=list, max_length=20)
 
     def check(self) -> None:
         if self.unit not in INGREDIENT_UNITS:
             raise HTTPException(status_code=422, detail="satuan harus g, ml, atau pcs")
+        _valid_allergens(self.allergens)
 
 
 class IngredientPatch(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=60)
     supplier: str | None = Field(default=None, max_length=60)
     active: bool | None = None
+    allergens: list[str] | None = Field(default=None, max_length=20)
 
 
 class StockIn(BaseModel):
@@ -76,6 +95,7 @@ def _ingredient_row(ing: Ingredient) -> dict:
         "supplier": ing.supplier,
         "stock": ing.stock,
         "active": ing.active,
+        "allergens": ing.allergens or [],
     }
 
 
@@ -91,7 +111,13 @@ def create_ingredient(
     data: IngredientIn, user: User = Depends(owner_only), session: Session = Depends(get_session)
 ) -> dict:
     data.check()
-    ing = Ingredient(name=data.name.strip(), unit=data.unit, supplier=data.supplier or None, stock=data.stock)
+    ing = Ingredient(
+        name=data.name.strip(),
+        unit=data.unit,
+        supplier=data.supplier or None,
+        stock=data.stock,
+        allergens=_valid_allergens(data.allergens),
+    )
     try:
         with session.begin_nested():
             session.add(ing)
@@ -111,6 +137,8 @@ def update_ingredient(
 ) -> dict:
     ing = _ingredient(session, ingredient_id)
     changes = data.model_dump(exclude_unset=True)
+    if changes.get("allergens") is not None:
+        changes["allergens"] = _valid_allergens(changes["allergens"])
     try:
         with session.begin_nested():
             for key, value in changes.items():
@@ -178,6 +206,88 @@ def _recipe(session: Session, plan: Plan) -> list[dict]:
     ]
 
 
+def _variants(session: Session, plan: Plan) -> list[PlanVariant]:
+    return list(
+        session.scalars(select(PlanVariant).where(PlanVariant.plan_id == plan.id).order_by(PlanVariant.id))
+    )
+
+
+def _variant_row(v: PlanVariant) -> dict:
+    return {"id": v.id, "name": v.name, "active": v.active}
+
+
+@router.get("/allergens")
+def list_allergens(user: User = Depends(kitchen_user)) -> list[dict]:
+    return [{"code": c, "label": label} for c, label in allergens.ALLERGENS.items()]
+
+
+class VariantIn(BaseModel):
+    name: str = Field(min_length=1, max_length=40)
+
+
+class VariantPatch(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=40)
+    active: bool | None = None
+
+
+@router.post("/plans/{plan_id}/variants")
+def create_variant(
+    plan_id: int, data: VariantIn, user: User = Depends(owner_only), session: Session = Depends(get_session)
+) -> dict:
+    plan = _plan(session, plan_id)
+    variant = PlanVariant(plan_id=plan.id, name=data.name.strip())
+    try:
+        with session.begin_nested():
+            session.add(variant)
+            session.flush()
+    except IntegrityError as exc:
+        raise HTTPException(status_code=409, detail="nama varian sudah dipakai di paket ini") from exc
+    audit(session, user.username, "variant_create", plan=plan.code, name=variant.name)
+    return _variant_row(variant)
+
+
+@router.patch("/variants/{variant_id}")
+def update_variant(
+    variant_id: int,
+    data: VariantPatch,
+    user: User = Depends(owner_only),
+    session: Session = Depends(get_session),
+) -> dict:
+    variant = session.get(PlanVariant, variant_id)
+    if variant is None:
+        raise HTTPException(status_code=404, detail="varian tidak ditemukan")
+    changes = data.model_dump(exclude_none=True)
+    try:
+        with session.begin_nested():
+            for key, value in changes.items():
+                setattr(variant, key, value.strip() if isinstance(value, str) else value)
+            session.flush()
+    except IntegrityError as exc:
+        raise HTTPException(status_code=409, detail="nama varian sudah dipakai di paket ini") from exc
+    audit(session, user.username, "variant_update", variant=variant.name, changes=changes)
+    return _variant_row(variant)
+
+
+class AllergiesIn(BaseModel):
+    allergies: list[str] = Field(max_length=20)
+
+
+@router.patch("/customers/{customer_id}/allergies")
+def set_allergies(
+    customer_id: int,
+    data: AllergiesIn,
+    user: User = Depends(panel_user),
+    session: Session = Depends(get_session),
+) -> dict:
+    customer = session.get(Customer, customer_id)
+    if customer is None:
+        raise HTTPException(status_code=404, detail="pelanggan tidak ditemukan")
+    codes = _valid_allergens(data.allergies)
+    before, customer.allergies = customer.allergies or [], codes
+    audit(session, user.username, "customer_allergies", customer=customer.id, before=before, after=codes)
+    return {"allergies": codes}
+
+
 @router.get("/recipes")
 def list_recipes(user: User = Depends(kitchen_user), session: Session = Depends(get_session)) -> list[dict]:
     """Semua paket dengan resepnya. Tanpa harga, agar juru masak tidak perlu melihat data keuangan."""
@@ -189,6 +299,8 @@ def list_recipes(user: User = Depends(kitchen_user), session: Session = Depends(
             "active": p.active,
             "safety_margin_percent": p.safety_margin_percent,
             "lines": _recipe(session, p),
+            "allergens": allergens.plan_allergens(session, p),
+            "variants": [_variant_row(v) for v in _variants(session, p)],
         }
         for p in session.scalars(select(Plan).order_by(Plan.id))
     ]

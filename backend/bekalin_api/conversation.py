@@ -742,6 +742,7 @@ def _allergy_command(conv, customer, text):
         ]
     customer.allergies = codes
     return [
-        f"Alergi dicatat: {allergens.describe(codes)}. Paket yang mengandungnya tidak bisa dipesan lewat chat. "
+        f"Alergi dicatat: {allergens.describe(codes)}. "
+        "Paket yang mengandungnya tidak bisa dipesan lewat chat. "
         "Catatan ini alat bantu; bila alergi Anda berat, tetap tanyakan ke admin."
     ]

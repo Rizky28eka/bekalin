@@ -222,6 +222,7 @@ def customer_detail(
         "address": customer.address,
         "zone_id": customer.zone_id,
         "slot_id": customer.slot_id,
+        "allergies": customer.allergies or [],
         "opted_out_reminders": customer.opted_out_reminders,
         "balance": ledger.customer_balance(session, customer),
         "ledger": [

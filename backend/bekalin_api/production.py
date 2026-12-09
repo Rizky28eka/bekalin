@@ -11,14 +11,16 @@ from datetime import date, timedelta
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from bekalin_api import orders
+from bekalin_api import allergens, orders
 from bekalin_api.models import (
     ACTIVE_ORDER_STATUSES,
+    Customer,
     ForecastOverride,
     Ingredient,
     KitchenClosure,
     Order,
     Plan,
+    PlanVariant,
     ProductionRun,
     RecipeLine,
 )
@@ -152,9 +154,42 @@ def _shopping(missing: list[dict], day: date) -> tuple[list[dict], str]:
     return groups, "\n".join(lines)
 
 
+def _diet_breakdown(session: Session, day: date, rows: list[dict]) -> None:
+    """Varian dan penanda alergi dari pesanan pasti, tanpa identitas pelanggan (untuk juru masak)."""
+    names = {v.id: v.name for v in session.scalars(select(PlanVariant))}
+    plan_allergens = {
+        r["plan_id"]: set(allergens.plan_allergens(session, session.get(Plan, r["plan_id"]))) for r in rows
+    }
+    by_plan: dict[int, dict] = {
+        r["plan_id"]: {"variants": defaultdict(int), "flags": defaultdict(int), "conflicts": 0} for r in rows
+    }
+    orders_today = session.execute(
+        select(Order.plan_id, Order.variant_id, Order.quantity, Customer.allergies)
+        .join(Customer, Customer.id == Order.customer_id)
+        .where(Order.delivery_date == day, Order.status.in_(ACTIVE_ORDER_STATUSES))
+    )
+    for plan_id, variant_id, quantity, allergies in orders_today:
+        info = by_plan.get(plan_id)
+        if info is None:
+            continue
+        info["variants"][names.get(variant_id, "Standar") if variant_id else "Standar"] += quantity
+        mine = set(allergies or [])
+        for code in mine:
+            info["flags"][allergens.label(code)] += quantity
+        if mine & plan_allergens.get(plan_id, set()):
+            info["conflicts"] += quantity  # seharusnya 0; muncul bila resep berubah setelah pesanan dibuat
+    for row in rows:
+        info = by_plan[row["plan_id"]]
+        row["variants"] = [{"name": n, "portions": q} for n, q in sorted(info["variants"].items())]
+        row["allergy_flags"] = [{"allergen": n, "portions": q} for n, q in sorted(info["flags"].items())]
+        row["allergy_conflicts"] = info["conflicts"]
+        row["contains"] = [allergens.label(c) for c in sorted(plan_allergens[row["plan_id"]])]
+
+
 def sheet(session: Session, day: date, today: date | None = None) -> dict:
     today = _today(today)
     rows, closed = _plan_rows(session, day, today)
+    _diet_breakdown(session, day, rows)
     runs = {
         r.plan_id: r.produced
         for r in session.scalars(select(ProductionRun).where(ProductionRun.delivery_date == day))

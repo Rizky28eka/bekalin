@@ -22,6 +22,7 @@ from bekalin_api.models import (
     DeliveryZone,
     Order,
     Plan,
+    PlanVariant,
 )
 
 NO_ZONE = "Tanpa zona"
@@ -43,16 +44,17 @@ class Outcome:
 
 def route_sheet(session: Session, day: date) -> dict:
     rows = session.execute(
-        select(Order, Customer, Plan, Delivery, DeliveryZone, DeliverySlot)
+        select(Order, Customer, Plan, Delivery, DeliveryZone, DeliverySlot, PlanVariant)
         .join(Customer, Customer.id == Order.customer_id)
         .join(Plan, Plan.id == Order.plan_id)
         .outerjoin(Delivery, Delivery.order_id == Order.id)
         .outerjoin(DeliveryZone, DeliveryZone.id == Customer.zone_id)
         .outerjoin(DeliverySlot, DeliverySlot.id == Customer.slot_id)
+        .outerjoin(PlanVariant, PlanVariant.id == Order.variant_id)
         .where(Order.delivery_date == day, Order.status == "confirmed")
     ).all()
     groups: dict[tuple[int, str, str], dict] = {}
-    for order, customer, plan, delivery, zone, slot in rows:
+    for order, customer, plan, delivery, zone, slot, variant in rows:
         slot_label = slot.label if slot else NO_SLOT
         zone_name = zone.name if zone else NO_ZONE
         key = (slot.sort_order if slot else 10_000, slot_label, zone_name)
@@ -64,6 +66,7 @@ def route_sheet(session: Session, day: date) -> dict:
                 "phone": customer.phone,
                 "address": customer.address,
                 "plan": plan.name,
+                "variant": variant.name if variant else None,
                 "quantity": order.quantity,
                 "result": delivery.status if delivery else None,
                 "reason": delivery.reason if delivery else None,
