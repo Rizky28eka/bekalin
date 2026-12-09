@@ -11,7 +11,7 @@ import logging
 
 from sqlalchemy.orm import Session
 
-from bekalin_api import cutoff, reminders, subscriptions
+from bekalin_api import cutoff, payments, reminders, subscriptions
 from bekalin_api.channels import get_channel
 from bekalin_api.config import get_settings
 from bekalin_api.db import get_engine
@@ -29,6 +29,13 @@ def generate_once() -> int:
 def charge_once() -> int:
     with Session(get_engine()) as session:
         return sum(cutoff.run_due(session, get_channel()).values())
+
+
+def expire_payments_once() -> int:
+    with Session(get_engine()) as session:
+        expired = payments.expire_due(session)
+        session.commit()
+        return expired
 
 
 def remind_once() -> int:
@@ -56,4 +63,8 @@ async def run_forever() -> None:
                 log.info("mengirim %s pengingat saldo", reminded)
         except Exception:
             log.exception("gagal mengirim pengingat; dicoba lagi pada putaran berikutnya")
+        try:
+            await asyncio.to_thread(expire_payments_once)
+        except Exception:
+            log.exception("gagal menandai permintaan isi saldo kedaluwarsa")
         await asyncio.sleep(get_settings().scheduler_interval_seconds)

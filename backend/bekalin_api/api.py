@@ -1,11 +1,14 @@
+import hashlib
 import hmac
+import logging
+import secrets
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, Response
 from pydantic import BaseModel, Field
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from bekalin_api import conversation
+from bekalin_api import conversation, ledger, messaging, payments
 from bekalin_api.channels import Channel, get_channel
 from bekalin_api.channels.whatsapp import parse_webhook, verify_signature
 from bekalin_api.config import Settings, get_settings
@@ -13,6 +16,7 @@ from bekalin_api.db import get_session
 from bekalin_api.models import AuditLog, InboundMessage
 
 router = APIRouter()
+log = logging.getLogger("bekalin.payments")
 
 
 def require_admin(
@@ -107,3 +111,81 @@ def simulate(
     if settings.environment != "development":
         raise HTTPException(status_code=404)
     return {"replies": conversation.handle_message(session, data.phone, data.text)}
+
+
+# ---- Pembayaran ---------------------------------------------------------------------------------
+
+
+def verify_payment_signature(body: bytes, header: str | None, secret: str) -> bool:
+    """HMAC-SHA256 hex dari badan permintaan, dikirim di header X-Signature."""
+    if not secret or not header:
+        return False
+    return hmac.compare_digest(hmac.new(secret.encode(), body, hashlib.sha256).hexdigest(), header)
+
+
+class PaymentIn(BaseModel):
+    event_id: str = Field(min_length=1, max_length=100)
+    reference: str = Field(min_length=1, max_length=60)
+    amount: int = Field(gt=0, le=1_000_000_000)
+    status: str = "paid"
+
+
+def process_payment(session: Session, channel: Channel, data: PaymentIn) -> dict[str, str]:
+    if data.status != "paid":
+        return {"outcome": "ignored"}
+    result = payments.handle_event(
+        session, payments.PaymentEvent(data.event_id, data.reference.strip(), data.amount)
+    )
+    if result.outcome == "credited":
+        audit(session, "sistem", "payment_credited", reference=data.reference, amount=data.amount)
+        balance = ledger.customer_balance(session, result.customer)
+        text = (
+            f"Pembayaran {conversation.rp(data.amount)} sudah masuk. "
+            f"Saldo Anda sekarang {conversation.rp(balance)}."
+        )
+        try:
+            messaging.send(session, channel, result.customer, text)
+        except Exception:
+            log.exception("gagal memberi tahu pelanggan %s soal pembayaran", result.customer.id)
+    elif result.outcome == "unmatched":
+        audit(session, "sistem", "payment_unmatched", reference=data.reference, amount=data.amount)
+    return {"outcome": result.outcome}
+
+
+@router.post("/webhooks/payment")
+async def payment_webhook(
+    request: Request,
+    x_signature: str | None = Header(default=None),
+    session: Session = Depends(get_session),
+    settings: Settings = Depends(get_settings),
+    channel: Channel = Depends(get_channel),
+) -> dict[str, str]:
+    if not settings.payment_enabled:
+        raise HTTPException(status_code=404)
+    body = await request.body()
+    if not verify_payment_signature(body, x_signature, settings.payment_webhook_secret):
+        raise HTTPException(status_code=401, detail="tanda tangan tidak valid")
+    try:
+        data = PaymentIn.model_validate_json(body)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail="isi webhook tidak valid") from exc
+    return process_payment(session, channel, data)
+
+
+class SimulatePaymentIn(BaseModel):
+    reference: str
+    amount: int = Field(gt=0)
+
+
+@router.post("/dev/simulate-payment")
+def simulate_payment(
+    data: SimulatePaymentIn,
+    session: Session = Depends(get_session),
+    settings: Settings = Depends(get_settings),
+    channel: Channel = Depends(get_channel),
+) -> dict[str, str]:
+    """Tiru callback pembayaran tanpa tanda tangan. Hanya development."""
+    if settings.environment != "development":
+        raise HTTPException(status_code=404)
+    event = PaymentIn(event_id=f"sim-{secrets.token_hex(6)}", reference=data.reference, amount=data.amount)
+    return process_payment(session, channel, event)

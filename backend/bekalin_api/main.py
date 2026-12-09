@@ -8,6 +8,7 @@ from bekalin_api.api import router
 from bekalin_api.config import get_settings
 from bekalin_api.kitchen import router as kitchen_router
 from bekalin_api.panel import router as panel_router
+from bekalin_api.payments_panel import router as payments_router
 from bekalin_api.scheduler import run_forever
 
 
@@ -27,6 +28,7 @@ app = FastAPI(title=get_settings().app_name, lifespan=lifespan)
 app.include_router(router)
 app.include_router(panel_router)
 app.include_router(kitchen_router)
+app.include_router(payments_router)
 
 
 @app.get("/health")

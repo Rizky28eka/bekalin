@@ -38,6 +38,14 @@ class Settings(BaseSettings):
     whatsapp_template_name: str = "bekalin_notifikasi"
     whatsapp_template_language: str = "id"
 
+    # Isi saldo: instruksi transfer ke pelanggan; pembayaran masuk lewat webhook bertanda tangan.
+    payment_enabled: bool = False
+    payment_webhook_secret: str = ""
+    payment_instructions: str = ""  # mis. "BCA 1234567890 a.n. Warung Bu Rina"
+    payment_ttl_hours: int = 24
+    payment_min: int = 10_000
+    payment_max: int = 5_000_000
+
     # Pengingat: mulai sekian jam sebelum batas jam; saldo rendah dihitung untuk sekian hari ke depan.
     reminder_lead_hours: int = 2
     low_balance_days: int = 3

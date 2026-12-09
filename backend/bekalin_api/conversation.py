@@ -10,7 +10,7 @@ from datetime import date, datetime, timedelta
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from bekalin_api import ledger, orders, subscriptions
+from bekalin_api import ledger, orders, payments, subscriptions
 from bekalin_api.config import get_settings
 from bekalin_api.models import Conversation, Customer, KitchenClosure, Order, Plan, Subscription
 
@@ -61,7 +61,7 @@ def menu(customer: Customer) -> str:
     return (
         f"Halo {customer.name}! Balas angka atau kata:\n"
         "1. Pesan\n2. Pesanan saya\n3. Lewati pesanan\n4. Saldo\n5. Riwayat\n"
-        "6. Langganan\n7. Bicara dengan admin\n"
+        "6. Langganan\n7. Bicara dengan admin\n8. Isi saldo\n"
         "Ketik STOP untuk berhenti menerima pengingat."
     )
 
@@ -147,6 +147,7 @@ def handle_message(session: Session, phone: str, text: str, *, now: datetime | N
         "pause_until": _pause_until,
         "pause_confirm": _pause_confirm,
         "stop_confirm": _stop_confirm,
+        "topup_amount": _topup_amount,
     }.get(conv.state, _idle)
     replies = handler(session, conv, customer, word, now)
     if conv.state in ("idle", "offer_human") and replies and replies[0].startswith("__unknown__"):
@@ -217,6 +218,8 @@ def _idle(session, conv, customer, word, now):
         text = f"Saldo Anda: {rp(balance)}."
         if due:
             text += f" Pesanan menunggu penagihan: {rp(due)}."
+        if get_settings().payment_enabled:
+            return [text + " Ketik ISI SALDO untuk menambah saldo."]
         return [text + " Untuk isi saldo, hubungi admin (ketik ADMIN); saldo masuk setelah dikonfirmasi."]
     if word in ("5", "riwayat"):
         recent = orders.recent_orders(session, customer)
@@ -236,6 +239,15 @@ def _idle(session, conv, customer, word, now):
         return _sub_command(session, conv, customer, "stop", None, now)
     if word == "7":
         return _handover(conv, now)
+    if word in ("8", "isi saldo", "isi", "topup", "top up"):
+        if not get_settings().payment_enabled:
+            return ["Isi saldo dilakukan lewat admin. Ketik ADMIN, saldo masuk setelah dikonfirmasi."]
+        s = get_settings()
+        _set(conv, "topup_amount")
+        return [
+            "Berapa nominal isi saldo? Contoh 50000 atau 50rb "
+            f"(min {rp(s.payment_min)}, maks {rp(s.payment_max)})."
+        ]
     return ["__unknown__"]
 
 
@@ -550,3 +562,27 @@ def _stop_confirm(session, conv, customer, word, now):
         return [f"Tidak bisa berhenti: {exc}"] + _to_menu(conv, customer)
     _set(conv, "idle")
     return [f"Langganan dihentikan. {cancelled} pesanan mendatang dibatalkan.", menu(customer)]
+
+
+def parse_amount(text: str) -> int | None:
+    """ "50000", "50.000", "rp 50.000", "50rb", "50k" -> 50000. Selain itu None."""
+    m = re.fullmatch(r"(?:rp\.?\s*)?(\d{1,3}(?:[.,]\d{3})+|\d+)\s*(rb|ribu|k)?", text.strip().lower())
+    if not m:
+        return None
+    number = int(re.sub(r"[.,]", "", m.group(1)))
+    return number * 1000 if m.group(2) else number
+
+
+def _topup_amount(session, conv, customer, word, now):
+    amount = parse_amount(word)
+    if amount is None:
+        return ["Nominal tidak terbaca. Ketik angka saja, mis. 50000 atau 50rb, atau BATAL."]
+    try:
+        payment = payments.create_request(session, customer, amount, now=now)
+    except payments.PaymentError as exc:
+        return [f"Tidak bisa: {exc}. Ketik nominal lain, atau BATAL."]
+    _set(conv, "idle")
+    return [
+        payment.instructions,
+        "Setelah transfer, tidak perlu konfirmasi: kami kabari begitu pembayaran masuk.",
+    ]
