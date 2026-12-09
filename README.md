@@ -184,7 +184,7 @@ Business name, logo and accent colour; plans, menus, prices and allergen lists; 
 
 ## Status
 
-Phases 1 to 3 (core, subscriptions and pause, production and forecasting) are implemented, with the admin panel, and covered by 240 backend tests and 59 panel tests:
+Phases 1 to 3 (core, subscriptions and pause, production and forecasting) are implemented, with the admin panel, and covered by 252 backend tests and 62 panel tests:
 
 **Backend**
 - PostgreSQL schema with Alembic migrations; the ledger is append-only and balanced at commit by database triggers, not only by application code.
@@ -225,14 +225,20 @@ Phases 1 to 3 (core, subscriptions and pause, production and forecasting) are im
 - A role or status change, a password reset and a sign-out revoke that user's running sessions at once. A password reset also clears a lock. Passwords are never stored in the audit log.
 - Guards: an owner cannot demote or deactivate their own account, and the last active owner can never be removed, so the installation cannot lock itself out.
 
+**Reports** (owner and admin)
+- For a date range (up to 92 days, default the last 14): revenue, portions sold, active and new customers, active subscriptions and subscriptions stopped in the range, receivables from held orders, and a daily revenue chart.
+- Portions sold against portions produced per plan, with waste (produced minus sold, never negative) and a waste percentage, counted only for days the cook recorded output.
+- Forecast accuracy: the forecast target is stored when output is first recorded, so each day can later be compared with what was actually sold (mean absolute error, bias towards cooking too much or too little, and a percentage).
+- Only confirmed (charged) orders count as sold. A CSV download of the daily table is available. There is no cost data in the system yet, so these are revenue and quantity reports, not profit; cohorts by first-order month and voucher cost are not built.
+
 **Admin panel** (`admin/`, Vue 3)
-- Dashboard (tomorrow's portions and a 7-day chart, customer count, total balances, next cut-off, conversations waiting for a human, active and paused subscriptions), customers with search and a detail page (balance, ledger, orders), a top-up form with a confirmation step and a retry-safe idempotency key, orders by day and status with a confirmed cut-off run, handed-over conversations, subscriptions (pause, resume, stop and edit, with confirmation), kitchen closures (owner closes and reopens, admin reads), plans (owner edits, admin reads), production (forecast, owner overrides, the cook records output, shopping list), ingredients and recipes, users (owner only), and an owner-only audit log.
+- Dashboard (tomorrow's portions and a 7-day chart, customer count, total balances, next cut-off, conversations waiting for a human, active and paused subscriptions), customers with search and a detail page (balance, ledger, orders), a top-up form with a confirmation step and a retry-safe idempotency key, orders by day and status with a confirmed cut-off run, handed-over conversations, subscriptions (pause, resume, stop and edit, with confirmation), kitchen closures (owner closes and reopens, admin reads), plans (owner edits, admin reads), production (forecast, owner overrides, the cook records output, shopping list), ingredients and recipes, reports, users (owner only), and an owner-only audit log.
 - Light and dark themes, keyboard-focus styles, and a layout that works on a phone.
 - Money-affecting actions always ask for confirmation, and the audit log records who did what.
 
 **Roles in the panel:** owner (everything) and admin (customers, top-ups up to `ADMIN_TOPUP_LIMIT`, orders, cut-off, conversations; read-only plans, recipes and the 7-day forecast; no audit log). The cook sees only the production sheet and ingredients, records output and stock, and gets no customer, balance or revenue data (enforced by the API, and the panel menu shows only the kitchen pages). The courier role can sign in but has no pages yet.
 
-Not done yet: a real payment-gateway mapping (virtual account, QRIS), a distinction between weekly and monthly plans (a subscription is a weekday pattern for now), allergy matching and minimum-order rules, delivery-notice messages, allergy flags and variants on the production sheet, forecast accuracy and waste reports, courier routes, vouchers, Redis and Dramatiq (the scheduler runs in the API process), and any test against a real WhatsApp number. The panel was checked by hand in a browser against the local API; there are no automated browser tests yet.
+Not done yet: a real payment-gateway mapping (virtual account, QRIS), a distinction between weekly and monthly plans (a subscription is a weekday pattern for now), allergy matching and minimum-order rules, delivery-notice messages, allergy flags and variants on the production sheet, courier routes, vouchers, Redis and Dramatiq (the scheduler runs in the API process), and any test against a real WhatsApp number. The panel was checked by hand in a browser against the local API; there are no automated browser tests yet.
 
 ## Getting started
 
