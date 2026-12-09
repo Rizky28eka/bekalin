@@ -10,6 +10,7 @@ const paths: Record<string, string> = {
   calendar: 'M4 6h16v14H4V6zM4 10h16M8 3v4M16 3v4',
   pot: 'M4 11h16v6a3 3 0 01-3 3H7a3 3 0 01-3-3v-6zM2 11h20M9 4c0 1.5 1 1.5 1 3M14 4c0 1.5 1 1.5 1 3',
   box: 'M3 7l9-4 9 4v10l-9 4-9-4V7zM3 7l9 4 9-4M12 11v10',
+  wallet: 'M3 7h16a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V7zM3 7l12-3v3M16 13h2',
   out: 'M10 4H5v16h5M15 8l4 4-4 4M9 12h10',
 }
 defineProps<{ name: keyof typeof paths | string }>()

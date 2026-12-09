@@ -12,6 +12,7 @@ export const routes = [
   { path: '/hari-libur', name: 'closures', component: () => import('./views/ClosuresView.vue') },
   { path: '/produksi', name: 'production', component: () => import('./views/ProductionView.vue'), meta: { kitchen: true } },
   { path: '/bahan', name: 'ingredients', component: () => import('./views/IngredientsView.vue'), meta: { kitchen: true } },
+  { path: '/pembayaran', name: 'payments', component: () => import('./views/PaymentsView.vue') },
   { path: '/paket', name: 'plans', component: () => import('./views/PlansView.vue') },
   { path: '/audit', name: 'audit', component: () => import('./views/AuditView.vue'), meta: { roles: ['owner'] } },
   { path: '/tanpa-akses', name: 'no-access', component: () => import('./views/NoAccessView.vue'), meta: { anyUser: true } },

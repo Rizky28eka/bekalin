@@ -34,6 +34,7 @@ async function signOut() {
         <RouterLink :to="{ name: 'ingredients' }"><AppIcon name="box" /> Bahan dan resep</RouterLink>
         <template v-if="!cook">
           <p class="nav-group">Usaha</p>
+          <RouterLink :to="{ name: 'payments' }"><AppIcon name="wallet" /> Pembayaran</RouterLink>
           <RouterLink :to="{ name: 'plans' }"><AppIcon name="tag" /> Paket</RouterLink>
           <RouterLink :to="{ name: 'closures' }"><AppIcon name="calendar" /> Hari libur dapur</RouterLink>
         </template>
