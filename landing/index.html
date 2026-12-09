@@ -8,7 +8,7 @@
   <meta name="robots" content="index, follow, max-image-preview:large" />
   <link rel="canonical" href="https://bekalin.hellobolo.id/" />
   <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-  <meta name="theme-color" content="#0f766e" />
+  <meta name="theme-color" content="#06100e" />
 
   <meta property="og:type" content="website" />
   <meta property="og:locale" content="id_ID" />
@@ -87,26 +87,58 @@
 <body>
   <a class="skip" href="#isi">Lewati ke isi</a>
   <header class="top">
-    <a class="brand" href="/" aria-label="Bekalin, beranda">Bekalin</a>
+    <a class="brand" href="/" aria-label="Bekalin, beranda"><span class="mark" aria-hidden="true">B</span>Bekalin</a>
     <nav aria-label="Menu utama">
-      <a href="#cara-kerja">Cara kerja</a>
-      <a href="#fitur">Fitur</a>
-      <a href="#faq">Tanya jawab</a>
-      <a class="btn" href="/panel/" rel="nofollow">Masuk panel</a>
+      <a class="nl" href="#cara-kerja">Cara kerja</a>
+      <a class="nl" href="#fitur">Fitur</a>
+      <a class="nl" href="#faq">Tanya jawab</a>
     </nav>
+    <div class="top-cta">
+      <a class="plain" href="/panel/" rel="nofollow">Masuk</a>
+      <a class="pill ghost" href="https://hellobolo.id/">Hubungi Bolo</a>
+      <a class="pill glow" href="#fitur">Lihat fitur</a>
+    </div>
   </header>
 
   <main id="isi">
     <section class="hero">
-      <p class="eyebrow">Untuk usaha sarapan dan bekal harian</p>
-      <h1>Langganan sarapan dan bekal, semuanya lewat WhatsApp</h1>
-      <p class="lead">Pelanggan memesan, melewati satu hari, menjeda, dan mengisi saldo di chat. Pemilik tahu berapa porsi yang harus dimasak besok, apa yang harus dibeli, dan ke mana kotaknya diantar.</p>
-      <p class="cta"><a class="btn big" href="/panel/" rel="nofollow">Masuk panel</a> <a class="link" href="#cara-kerja">Lihat cara kerjanya</a></p>
+      <h1>Pelanggan memesan di WhatsApp.<br />Dapur tahu apa yang dimasak.</h1>
+      <p class="lead">Bekalin mengurus langganan sarapan dan bekal harian: pesanan, saldo, penagihan, perkiraan porsi, daftar belanja, dan rute kirim, dalam satu panel untuk satu usaha.</p>
+      <p class="cta"><a class="pill solid" href="/panel/" rel="nofollow">Masuk panel</a><a class="link" href="#cara-kerja">Lihat cara kerjanya <span aria-hidden="true">›</span></a></p>
       <p class="note">Bekalin sedang dalam tahap pilot bersama satu usaha.</p>
+
+      <div class="shot" role="img" aria-label="Contoh tampilan panel Bekalin: porsi besok, pesanan terbaru, dan daftar belanja">
+        <div class="side">
+          <p class="side-brand"><span class="mark sm">B</span>Bekalin</p>
+          <p class="side-i on">Dasbor</p><p class="side-i">Pelanggan</p><p class="side-i">Pesanan</p><p class="side-i">Langganan</p>
+          <p class="side-g">Dapur</p><p class="side-i">Produksi</p><p class="side-i">Bahan dan resep</p>
+          <p class="side-g">Pengiriman</p><p class="side-i">Rute kirim</p>
+        </div>
+        <div class="main">
+          <div class="main-head"><p class="main-t">Ringkasan</p><span class="chip">Contoh data</span></div>
+          <div class="cols">
+            <div class="panel">
+              <p class="k">Porsi besok</p>
+              <p class="big">128 <em>+12 dari pesanan baru</em></p>
+              <div class="bars"><i style="height:40%"></i><i style="height:62%"></i><i style="height:48%"></i><i style="height:80%"></i><i style="height:70%"></i><i style="height:92%"></i><i style="height:60%"></i></div>
+            </div>
+            <div class="panel">
+              <p class="k">Pesanan terbaru <u>Lihat semua</u></p>
+              <div class="li"><span class="av">A</span><div><b>Ani</b><small>Sarapan Harian ×2</small></div><small>Kam, 10 Des</small></div>
+              <div class="li"><span class="av b">B</span><div><b>Budi</b><small>Bekal Siang ×1, tanpa pedas</small></div><small>Kam, 10 Des</small></div>
+            </div>
+            <div class="panel side-p">
+              <p class="k">Daftar belanja</p>
+              <p class="box">Beras 750 g<br />Telur 13 pcs<br />Ayam 2.400 g</p>
+              <p class="small">Dikelompokkan per pemasok dan bisa disalin sebagai teks.</p>
+            </div>
+          </div>
+        </div>
+      </div>
     </section>
 
     <section id="cara-kerja">
-      <h2>Cara kerja</h2>
+      <h2>Dari chat sampai kotak sampai di pintu</h2>
       <ol class="steps">
         <li><h3>Pelanggan mengobrol</h3><p>Mendaftar, memilih paket dan varian, lalu memesan atau berlangganan hari tertentu. Setiap perubahan uang atau pesanan diminta konfirmasinya dulu.</p></li>
         <li><h3>Saldo ditagih tepat waktu</h3><p>Pada batas jam, pesanan ditagih dari saldo prabayar secara otomatis. Saldo kurang berarti pesanan dilepas, bukan dimasak. Pengingat dikirim sebelum itu.</p></li>

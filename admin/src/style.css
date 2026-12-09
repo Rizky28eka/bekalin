@@ -183,3 +183,41 @@ fieldset.days legend { font-size: 0.85rem; font-weight: 600; padding: 0 6px; }
 
 .allergens { display: flex; flex-wrap: wrap; gap: 6px 18px; border: 0; padding: 0; margin: 8px 0; } .allergens legend { font-weight: 600; margin-bottom: 4px; }
 .diet { margin-bottom: 14px; } .diet h3 { margin: 0 0 4px; }
+
+/* ---- halaman masuk terbelah ---- */
+.auth { min-height: 100vh; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr); gap: 0; padding: 14px; background: #d9e4e2; }
+.auth-form { background: var(--surface); border-radius: 22px 0 0 22px; padding: 28px 40px; display: flex; flex-direction: column; min-height: calc(100vh - 28px); }
+.auth-brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 800; font-size: 1.15rem; color: var(--text); text-decoration: none; }
+.auth-mark { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 9px; background: #0f766e; color: #fff; font-weight: 800; }
+.auth-box { margin: auto; width: min(400px, 100%); padding: 24px 0; }
+.auth-box h1 { font-size: 1.7rem; margin: 0 0 6px; text-align: center; }
+.auth-box > .muted { text-align: center; margin-bottom: 24px; }
+.pw { position: relative; } .pw input { padding-right: 96px; }
+.pw-toggle { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); border: 0; background: transparent; color: #0f766e; font-weight: 700; padding: 8px 10px; border-radius: 8px; cursor: pointer; }
+.pw-toggle:focus-visible { outline: 3px solid #0f766e; }
+.auth-submit { margin-top: 20px; background: linear-gradient(180deg, #14968c, #0f766e); }
+.auth-help { color: var(--muted); font-size: 0.88rem; text-align: center; margin: 18px 0 0; }
+.auth-foot { color: var(--muted); font-size: 0.85rem; text-align: center; margin: 0; }
+.auth-art { position: relative; overflow: hidden; border-radius: 0 22px 22px 0; color: #e8f5f2; padding: 36px 40px 28px; display: flex; flex-direction: column; justify-content: flex-end; min-height: calc(100vh - 28px);
+  background:
+    linear-gradient(rgba(255,255,255,.05) 1px, transparent 1px) 0 0 / 56px 56px,
+    linear-gradient(90deg, rgba(255,255,255,.05) 1px, transparent 1px) 0 0 / 56px 56px,
+    radial-gradient(120% 80% at 70% 0%, #1f8f86 0%, #0f5e59 45%, #06302f 100%); }
+.art-cards { position: relative; flex: 1; min-height: 300px; }
+.art-card { position: absolute; background: rgba(255,255,255,.96); color: #0f1f1c; border-radius: 14px; padding: 14px 16px; width: 230px; box-shadow: 0 18px 40px rgba(0,0,0,.28); }
+.art-a { left: 4%; top: 6%; } .art-b { right: 6%; top: 22%; width: 210px; } .art-c { left: 18%; top: 58%; width: 220px; }
+.art-k { font-size: 0.78rem; color: #4a5d58; margin: 0 0 4px; } .art-v { font-size: 2rem; font-weight: 800; margin: 0 0 6px; line-height: 1.1; }
+.art-row { display: flex; justify-content: space-between; font-size: 0.82rem; margin-top: 6px; }
+.art-bar { height: 5px; border-radius: 4px; background: #d6e4e0; margin-top: 4px; } .art-bar i { display: block; height: 100%; border-radius: 4px; background: #0f766e; }
+.art-tag { font-size: 0.74rem; margin: 8px 0 0; color: #4a5d58; } .art-tag.ok { color: #0f6b3c; font-weight: 700; }
+.art-text { text-align: center; max-width: 520px; margin: 0 auto; }
+.art-logo { display: inline-grid; place-items: center; width: 48px; height: 48px; border-radius: 14px; background: rgba(255,255,255,.16); border: 1px solid rgba(255,255,255,.25); font-weight: 800; font-size: 1.3rem; margin-bottom: 14px; }
+.art-text h2 { font-size: 1.7rem; line-height: 1.2; margin: 0 0 10px; color: #fff; } .art-text p { margin: 0; color: #c4e0db; }
+.art-dots { display: flex; gap: 8px; margin: 22px 0 6px; } .art-dots i { flex: 1; height: 4px; border-radius: 4px; background: rgba(255,255,255,.25); } .art-dots i.on { background: #fff; }
+.art-note { text-align: center; font-size: 0.78rem; color: #9fc4bd; margin: 8px 0 0; }
+@media (max-width: 900px) {
+  .auth { grid-template-columns: 1fr; padding: 0; }
+  .auth-form { border-radius: 0; min-height: 100vh; padding: 20px; }
+  .auth-art { display: none; }
+}
+@media (prefers-color-scheme: dark) { .auth { background: #0b1513; } .pw-toggle, .auth-mark { color: #2dd4bf; } .auth-mark { background: #134e4a; } }
