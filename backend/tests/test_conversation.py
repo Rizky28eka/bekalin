@@ -206,3 +206,134 @@ def test_parse_date(text, expected):
 @pytest.mark.parametrize("text", ["kemarin", "31/02", "hari ini", ""])
 def test_parse_date_rejects_garbage(text):
     assert conversation.parse_date(text, date(2026, 12, 9)) is None
+
+
+# ---- langganan ------------------------------------------------------------------------------------
+
+
+def subs(session):
+    from bekalin_api.models import Subscription
+
+    return session.scalars(select(Subscription).order_by(Subscription.id)).all()
+
+
+def order_dates(session, *statuses):
+    stmt = select(Order.delivery_date).order_by(Order.delivery_date)
+    if statuses:
+        stmt = stmt.where(Order.status.in_(statuses))
+    return list(session.scalars(stmt))
+
+
+def subscribe(chat, days="senin-jumat", qty="2", plan="1"):
+    chat.say("buat langganan")
+    chat.say(plan)
+    chat.say(days)
+    chat.say(qty)
+    return chat.say("ya")
+
+
+def test_menu_lists_subscription_and_seven_opens_a_human(session, known):
+    menu = known.say("menu")
+    assert "Langganan" in menu
+    known.say("7")
+    assert session.scalar(select(Conversation)).handed_over is True
+
+
+def test_subscription_overview_without_any(session, known):
+    assert "BUAT" in known.say("langganan")
+
+
+def test_create_subscription_flow(session, known):
+    assert "Sarapan Harian" in known.say("buat langganan")
+    known.say("1")
+    assert "hari" in known.say("senin-jumat").lower()
+    summary = known.say("2")
+    assert "Senin sampai Jumat" in summary and "x2" in summary and "Rp 30.000" in summary
+    done = known.say("ya")
+    sub = subs(session)[0]
+    assert sub.weekdays == [1, 2, 3, 4, 5] and sub.quantity == 2 and sub.status == "active"
+    assert order_dates(session, "placed")[0] == date(2026, 12, 10)
+    assert "Langganan dibuat" in done
+
+
+def test_invalid_days_are_asked_again(session, known):
+    known.say("buat langganan")
+    known.say("1")
+    assert "tidak dikenali" in known.say("kapan saja").lower()
+    assert session.scalar(select(Conversation)).state == "sub_days"
+
+
+def test_a_second_subscription_for_the_same_plan_is_explained(session, known):
+    subscribe(known)
+    reply = subscribe(known)
+    assert "sudah punya langganan" in reply
+    assert len(subs(session)) == 1
+
+
+def test_pause_until_a_date_with_confirmation(session, known):
+    subscribe(known)
+    ask = known.say("jeda sampai 14/12")
+    assert "14 Des" in ask and "YA" in ask
+    assert subs(session)[0].status == "active"  # belum berubah sebelum konfirmasi
+    known.say("ya")
+    sub = subs(session)[0]
+    assert sub.status == "paused" and sub.paused_until == date(2026, 12, 14)
+    assert order_dates(session, "cancelled") == [date(2026, 12, 10), date(2026, 12, 11)]
+
+
+def test_open_ended_pause_asks_until_when(session, known):
+    subscribe(known)
+    assert "sampai kapan" in known.say("jeda").lower()
+    assert "YA" in known.say("tanpa batas")
+    known.say("ya")
+    assert subs(session)[0].status == "paused" and subs(session)[0].paused_until is None
+
+
+def test_pause_date_in_the_past_is_refused(session, known):
+    subscribe(known)
+    known.say("jeda")
+    assert "setelah hari ini" in known.say("9/12").lower()
+
+
+def test_resume_is_a_single_message(session, known):
+    subscribe(known)
+    known.say("jeda sampai 14/12")
+    known.say("ya")
+    reply = known.say("lanjut")
+    assert subs(session)[0].status == "active" and "dilanjutkan" in reply.lower()
+    assert order_dates(session, "placed")[:2] == [date(2026, 12, 10), date(2026, 12, 11)]
+
+
+def test_stop_needs_confirmation_and_cancels_future_orders(session, known):
+    subscribe(known)
+    assert "YA" in known.say("berhenti langganan")
+    assert subs(session)[0].status == "active"
+    known.say("ya")
+    assert subs(session)[0].status == "stopped" and order_dates(session, "placed") == []
+
+
+def test_commands_without_a_subscription_are_explained(session, known):
+    for word in ("jeda", "lanjut", "berhenti langganan"):
+        assert "belum punya langganan" in known.say(word).lower()
+
+
+def test_pick_a_subscription_when_there_are_several(session, known):
+    subscribe(known, plan="1")
+    subscribe(known, plan="2", days="sen,rab", qty="1")
+    listing = known.say("jeda sampai 20/12")
+    assert "1." in listing and "2." in listing
+    known.say("2")
+    known.say("ya")
+    statuses = [s.status for s in subs(session)]
+    assert statuses == ["active", "paused"]
+
+
+def test_ordering_a_closed_day_is_refused_with_the_reason(session, known):
+    from bekalin_api import closures
+
+    closures.close_day(session, date(2026, 12, 11), "Libur nasional", actor="pemilik", now=NOW)
+    session.commit()
+    known.say("pesan")
+    known.say("1")
+    reply = known.say("11/12")
+    assert "Dapur tutup" in reply and "Libur nasional" in reply

@@ -10,9 +10,9 @@ from datetime import date, datetime, timedelta
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from bekalin_api import ledger, orders
+from bekalin_api import ledger, orders, subscriptions
 from bekalin_api.config import get_settings
-from bekalin_api.models import Conversation, Customer, Order, Plan
+from bekalin_api.models import Conversation, Customer, KitchenClosure, Order, Plan, Subscription
 
 HANDOVER_TIMEOUT_HOURS = 12
 MAX_DAYS_AHEAD = 60
@@ -61,7 +61,7 @@ def menu(customer: Customer) -> str:
     return (
         f"Halo {customer.name}! Balas angka atau kata:\n"
         "1. Pesan\n2. Pesanan saya\n3. Lewati pesanan\n4. Saldo\n5. Riwayat\n"
-        "6. Bicara dengan admin\n"
+        "6. Langganan\n7. Bicara dengan admin\n"
         "Ketik STOP untuk berhenti menerima pengingat."
     )
 
@@ -139,6 +139,14 @@ def handle_message(session: Session, phone: str, text: str, *, now: datetime | N
         "skip_choose": _skip_choose,
         "skip_confirm": _skip_confirm,
         "offer_human": _offer_human,
+        "sub_plan": _sub_plan,
+        "sub_days": _sub_days,
+        "sub_qty": _sub_qty,
+        "sub_confirm": _sub_confirm,
+        "sub_pick": _sub_pick,
+        "pause_until": _pause_until,
+        "pause_confirm": _pause_confirm,
+        "stop_confirm": _stop_confirm,
     }.get(conv.state, _idle)
     replies = handler(session, conv, customer, word, now)
     if conv.state in ("idle", "offer_human") and replies and replies[0].startswith("__unknown__"):
@@ -215,7 +223,18 @@ def _idle(session, conv, customer, word, now):
         if not recent:
             return ["Belum ada riwayat pesanan."]
         return ["Riwayat terakhir:\n" + "\n".join(_order_line(session, o) for o in recent)]
-    if word == "6":
+    if word in ("6", "langganan"):
+        return _sub_overview(session, customer)
+    if word in ("buat langganan", "langganan baru"):
+        return _sub_start(session, conv)
+    pause_cmd = re.fullmatch(r"(?:jeda|pause)(?:\s+(?:sampai\s+)?(.+))?", word)
+    if pause_cmd:
+        return _sub_command(session, conv, customer, "pause", pause_cmd.group(1), now)
+    if word in ("lanjut", "lanjutkan", "resume"):
+        return _sub_command(session, conv, customer, "resume", None, now)
+    if word in ("berhenti langganan", "batalkan langganan", "stop langganan"):
+        return _sub_command(session, conv, customer, "stop", None, now)
+    if word == "7":
         return _handover(conv, now)
     return ["__unknown__"]
 
@@ -251,6 +270,9 @@ def _order_date(session, conv, customer, word, now):
         return [f"Maksimal {MAX_DAYS_AHEAD} hari ke depan. Pilih tanggal lain."]
     if now >= orders.cutoff_at(d):
         return [f"Batas jam untuk {fmt_date(d)} sudah lewat (ditutup {_cutoff_note(d)}). Pilih tanggal lain."]
+    closure = session.get(KitchenClosure, d)
+    if closure is not None:
+        return [f"Dapur tutup pada {fmt_date(d)}: {closure.reason}. Pilih tanggal lain."]
     _set(conv, "order_qty", plan_id=conv.context["plan_id"], date=d.isoformat())
     return ["Berapa porsi? (1 sampai 50)"]
 
@@ -338,3 +360,193 @@ def _skip_confirm(session, conv, customer, word, now):
         return [f"Tidak bisa dilewati: {exc}"] + _to_menu(conv, customer)
     _set(conv, "idle")
     return [f"Pesanan {fmt_date(order.delivery_date)} dilewati. Tidak ada tagihan.", menu(customer)]
+
+
+# ---- langganan ------------------------------------------------------------------------------------
+
+SUB_STATUS = {"active": "aktif", "paused": "dijeda"}
+
+
+def _sub_line(session: Session, sub: Subscription) -> str:
+    plan = session.get(Plan, sub.plan_id)
+    text = (
+        f"{plan.name} x{sub.quantity}, {subscriptions.describe_weekdays(sub.weekdays)} "
+        f"({SUB_STATUS[sub.status]}"
+    )
+    if sub.status == "paused":
+        text += f" sampai {fmt_date(sub.paused_until)}" if sub.paused_until else " tanpa batas"
+    return text + ")"
+
+
+def _sub_overview(session, customer):
+    open_subs = subscriptions.open_subscriptions(session, customer)
+    if not open_subs:
+        return ["Anda belum punya langganan. Balas BUAT LANGGANAN untuk membuatnya."]
+    lines = [f"{i}. {_sub_line(session, s)}" for i, s in enumerate(open_subs, 1)]
+    return [
+        "Langganan Anda:\n"
+        + "\n".join(lines)
+        + "\nBalas: BUAT LANGGANAN, JEDA, LANJUT, atau BERHENTI LANGGANAN. "
+        "Untuk melewati satu hari ketik SKIP BESOK."
+    ]
+
+
+def _sub_start(session, conv):
+    plans = _active_plans(session)
+    if not plans:
+        return ["Maaf, belum ada paket yang tersedia."]
+    _set(conv, "sub_plan", plan_ids=[p.id for p in plans])
+    lines = [f"{i}. {p.name}, {rp(p.daily_price)} per porsi" for i, p in enumerate(plans, 1)]
+    return ["Langganan paket apa? Balas nomor:\n" + "\n".join(lines)]
+
+
+def _sub_plan(session, conv, customer, word, now):
+    ids = conv.context.get("plan_ids", [])
+    if not (word.isdigit() and 1 <= int(word) <= len(ids)):
+        return ["Pilihan tidak dikenal. Balas nomor paket, atau BATAL."]
+    _set(conv, "sub_days", plan_id=ids[int(word) - 1])
+    return ["Hari apa saja? Contoh: senin-jumat, sen,rab,jum, atau setiap hari."]
+
+
+def _sub_days(session, conv, customer, word, now):
+    days = subscriptions.parse_weekdays(word)
+    if days is None:
+        return ["Hari tidak dikenali. Contoh: senin-jumat, sen,rab,jum, atau setiap hari."]
+    _set(conv, "sub_qty", plan_id=conv.context["plan_id"], days=days)
+    return ["Berapa porsi per hari? (1 sampai 50)"]
+
+
+def _sub_qty(session, conv, customer, word, now):
+    if not word.isdigit() or not 1 <= int(word) <= orders.MAX_QUANTITY:
+        return [f"Jumlah harus 1 sampai {orders.MAX_QUANTITY}. Berapa porsi per hari?"]
+    ctx = conv.context
+    plan = session.get(Plan, ctx["plan_id"])
+    qty = int(word)
+    first = subscriptions.first_orderable_date(now)
+    _set(conv, "sub_confirm", plan_id=plan.id, days=ctx["days"], qty=qty)
+    text = (
+        f"Konfirmasi langganan: {plan.name} x{qty}, {subscriptions.describe_weekdays(ctx['days'])}, "
+        f"{rp(qty * plan.daily_price)} per hari. Pengiriman pertama {fmt_date(first)}."
+        "\nPesanan dibuat otomatis 7 hari ke depan dan ditagih dari saldo tiap hari saat batas jam. "
+        "Anda bisa melewati, menjeda, atau berhenti kapan saja sebelum batas jam."
+    )
+    if ledger.customer_balance(session, customer) < qty * plan.daily_price:
+        text += "\nSaldo Anda belum cukup untuk hari pertama; isi saldo sebelum batas jam agar tidak dilepas."
+    return [text + "\nBalas YA untuk konfirmasi, atau BATAL."]
+
+
+def _sub_confirm(session, conv, customer, word, now):
+    if word not in ("ya", "y", "iya"):
+        return ["Balas YA untuk konfirmasi, atau BATAL."]
+    ctx = conv.context
+    plan = session.get(Plan, ctx["plan_id"])
+    try:
+        sub = subscriptions.create_subscription(session, customer, plan, ctx["days"], ctx["qty"], now=now)
+    except subscriptions.DuplicateSubscription:
+        return [
+            "Anda sudah punya langganan untuk paket itu. Gunakan JEDA atau BERHENTI LANGGANAN."
+        ] + _to_menu(conv, customer)
+    except subscriptions.SubscriptionError as exc:
+        return [f"Langganan tidak bisa dibuat: {exc}"] + _to_menu(conv, customer)
+    _set(conv, "idle")
+    return [
+        f"Langganan dibuat: {_sub_line(session, sub)}. Pesanan mulai {fmt_date(sub.start_date)}; "
+        "ketik PESANAN SAYA untuk melihatnya.",
+        menu(customer),
+    ]
+
+
+def _sub_command(session, conv, customer, action, arg, now):
+    wanted = {"pause": ("active", "paused"), "resume": ("paused",), "stop": ("active", "paused")}[action]
+    candidates = [s for s in subscriptions.open_subscriptions(session, customer) if s.status in wanted]
+    if not candidates:
+        if action == "resume" and subscriptions.open_subscriptions(session, customer):
+            return ["Tidak ada langganan yang sedang dijeda."]
+        return ["Anda belum punya langganan. Balas BUAT LANGGANAN untuk membuatnya."]
+    if len(candidates) == 1:
+        return _sub_act(session, conv, customer, action, candidates[0], arg, now)
+    _set(conv, "sub_pick", action=action, sub_ids=[s.id for s in candidates], arg=arg)
+    lines = [f"{i}. {_sub_line(session, s)}" for i, s in enumerate(candidates, 1)]
+    return ["Langganan mana? Balas nomor:\n" + "\n".join(lines)]
+
+
+def _sub_pick(session, conv, customer, word, now):
+    ids = conv.context.get("sub_ids", [])
+    if not (word.isdigit() and 1 <= int(word) <= len(ids)):
+        return ["Pilihan tidak dikenal. Balas nomor langganan, atau BATAL."]
+    ctx = conv.context
+    return _sub_act(
+        session,
+        conv,
+        customer,
+        ctx["action"],
+        session.get(Subscription, ids[int(word) - 1]),
+        ctx.get("arg"),
+        now,
+    )
+
+
+def _sub_act(session, conv, customer, action, sub, arg, now):
+    if action == "resume":
+        subscriptions.resume(session, sub, now=now)
+        _set(conv, "idle")
+        return [f"Langganan dilanjutkan: {_sub_line(session, sub)}.", menu(customer)]
+    if action == "stop":
+        _set(conv, "stop_confirm", sub_id=sub.id)
+        return [
+            f"Berhenti dari langganan ini?\n{_sub_line(session, sub)}\n"
+            "Pesanan mendatang yang belum ditagih dibatalkan, dan langganan tidak bisa dilanjutkan "
+            "(buat langganan baru bila perlu). Balas YA untuk konfirmasi, atau BATAL."
+        ]
+    _set(conv, "pause_until", sub_id=sub.id)
+    if arg:
+        return _pause_until(session, conv, customer, arg.strip(), now)
+    return ["Jeda sampai kapan? Ketik tanggal seperti 20/12 (hari itu kembali dikirim), atau TANPA BATAS."]
+
+
+def _pause_until(session, conv, customer, word, now):
+    sub_id = conv.context["sub_id"]
+    if word in ("tanpa batas", "selamanya", "sampai saya lanjut"):
+        until = None
+    else:
+        until = parse_date(word, now.date())
+        if until is None:
+            return ["Tanggal tidak dikenali. Ketik tanggal seperti 20/12, atau TANPA BATAS."]
+        if until <= now.date():
+            return ["Tanggal selesai jeda harus setelah hari ini. Ketik tanggal lain, atau TANPA BATAS."]
+    sub = session.get(Subscription, sub_id)
+    _set(conv, "pause_confirm", sub_id=sub_id, until=until.isoformat() if until else None)
+    end = (
+        f"sampai {fmt_date(until)} (hari itu kembali dikirim)"
+        if until
+        else "tanpa batas sampai Anda mengetik LANJUT"
+    )
+    return [
+        f"Jeda langganan {_sub_line(session, sub)} {end}?\n"
+        "Pesanan di masa jeda yang belum ditagih dibatalkan. Balas YA untuk konfirmasi, atau BATAL."
+    ]
+
+
+def _pause_confirm(session, conv, customer, word, now):
+    if word not in ("ya", "y", "iya"):
+        return ["Balas YA untuk konfirmasi, atau BATAL."]
+    sub = session.get(Subscription, conv.context["sub_id"])
+    raw = conv.context.get("until")
+    try:
+        cancelled = subscriptions.pause(session, sub, date.fromisoformat(raw) if raw else None, now=now)
+    except subscriptions.SubscriptionError as exc:
+        return [f"Tidak bisa dijeda: {exc}"] + _to_menu(conv, customer)
+    _set(conv, "idle")
+    return [f"Langganan dijeda. {cancelled} pesanan dibatalkan, tidak ada tagihan.", menu(customer)]
+
+
+def _stop_confirm(session, conv, customer, word, now):
+    if word not in ("ya", "y", "iya"):
+        return ["Balas YA untuk konfirmasi, atau BATAL."]
+    sub = session.get(Subscription, conv.context["sub_id"])
+    try:
+        cancelled = subscriptions.stop(session, sub, now=now)
+    except subscriptions.SubscriptionError as exc:
+        return [f"Tidak bisa berhenti: {exc}"] + _to_menu(conv, customer)
+    _set(conv, "idle")
+    return [f"Langganan dihentikan. {cancelled} pesanan mendatang dibatalkan.", menu(customer)]
