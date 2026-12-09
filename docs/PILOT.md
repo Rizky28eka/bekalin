@@ -54,7 +54,7 @@ Pasang manual (tanpa skrip): buat `/etc/bekalin/env` dari `backend/.env.example`
   `sitemap.xml`, dan favicon.
 - Panel, API, dan webhook **tidak diindeks**: `noindex` di `admin/index.html`, header `X-Robots-Tag` dari
   nginx, dan `Disallow` di `robots.txt`.
-- Dijaga tes otomatis (`admin/src/landing.seo.test.ts`). Setelah situs hidup, daftarkan
+- Dijaga tes otomatis (`admin/seo/landing.seo.test.ts`). Setelah situs hidup, daftarkan
   `https://bekalin.hellobolo.id/sitemap.xml` di Google Search Console; itu butuh akun Anda.
 
 ## 3. Pasang WhatsApp
