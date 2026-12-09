@@ -10,9 +10,17 @@ from datetime import date, datetime, timedelta
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from bekalin_api import ledger, orders, payments, referrals, subscriptions, vouchers
+from bekalin_api import allergens, ledger, orders, payments, referrals, subscriptions, vouchers
 from bekalin_api.config import get_settings
-from bekalin_api.models import Conversation, Customer, KitchenClosure, Order, Plan, Subscription
+from bekalin_api.models import (
+    Conversation,
+    Customer,
+    KitchenClosure,
+    Order,
+    Plan,
+    PlanVariant,
+    Subscription,
+)
 
 HANDOVER_TIMEOUT_HOURS = 12
 MAX_DAYS_AHEAD = 60
@@ -61,7 +69,7 @@ def menu(customer: Customer) -> str:
     return (
         f"Halo {customer.name}! Balas angka atau kata:\n"
         "1. Pesan\n2. Pesanan saya\n3. Lewati pesanan\n4. Saldo\n5. Riwayat\n"
-        "6. Langganan\n7. Bicara dengan admin\n8. Isi saldo\n9. Ajak teman (referral)\n"
+        "6. Langganan\n7. Bicara dengan admin\n8. Isi saldo\n9. Ajak teman (referral)\n10. Alergi makanan\n"
         "Ketik STOP untuk berhenti menerima pengingat."
     )
 
@@ -79,6 +87,39 @@ def _set(conv: Conversation, state: str, **context: object) -> None:
 def _to_menu(conv: Conversation, customer: Customer) -> list[str]:
     _set(conv, "idle")
     return [menu(customer)]
+
+
+def _allergy_block(session: Session, customer: Customer, plan: Plan) -> str | None:
+    found = allergens.conflicts(session, customer, plan)
+    if not found:
+        return None
+    return (
+        f"Paket {plan.name} mengandung {allergens.describe(found)}, yang Anda catat sebagai alergi, "
+        "jadi tidak bisa dipesan lewat chat. Ketik ADMIN bila ingin bertanya, "
+        "atau ALERGI untuk mengubah catatan."
+    )
+
+
+def _variant_prompt(session: Session, plan: Plan) -> tuple[list[int], str] | None:
+    variants = allergens.active_variants(session, plan)
+    if not variants:
+        return None
+    lines = [f"{i}. {v.name}" for i, v in enumerate(variants, 1)]
+    lines.append(f"{len(variants) + 1}. Standar (tanpa varian)")
+    return [v.id for v in variants], f"Pilih varian {plan.name} (balas nomor):\n" + "\n".join(lines)
+
+
+def _pick_variant(ctx: dict, word: str) -> tuple[bool, int | None]:
+    ids = ctx.get("variant_ids", [])
+    if word.isdigit() and 1 <= int(word) <= len(ids) + 1:
+        n = int(word)
+        return True, (ids[n - 1] if n <= len(ids) else None)
+    return False, None
+
+
+def _variant_name(session: Session, variant_id: int | None) -> str:
+    variant = session.get(PlanVariant, variant_id) if variant_id else None
+    return f" ({variant.name})" if variant else ""
 
 
 def _active_plans(session: Session) -> list[Plan]:
@@ -147,6 +188,8 @@ def handle_message(session: Session, phone: str, text: str, *, now: datetime | N
         "pause_until": _pause_until,
         "pause_confirm": _pause_confirm,
         "stop_confirm": _stop_confirm,
+        "order_variant": _order_variant,
+        "sub_variant": _sub_variant,
         "topup_amount": _topup_amount,
         "topup_voucher": _topup_voucher,
     }.get(conv.state, _idle)
@@ -240,6 +283,9 @@ def _idle(session, conv, customer, word, now):
         return _sub_command(session, conv, customer, "stop", None, now)
     if word == "7":
         return _handover(conv, now)
+    allergy_cmd = re.fullmatch(r"alergi(?:\s+(.+))?", word)
+    if word == "10" or allergy_cmd:
+        return _allergy_command(conv, customer, allergy_cmd.group(1) if allergy_cmd else None)
     if word in ("9", "referral", "ajak teman"):
         code = referrals.ensure_code(session, customer)
         s = get_settings()
@@ -270,7 +316,8 @@ def _idle(session, conv, customer, word, now):
 def _order_line(session: Session, order: Order) -> str:
     plan = session.get(Plan, order.plan_id)
     return (
-        f"{fmt_date(order.delivery_date)}: {plan.name} x{order.quantity} "
+        f"{fmt_date(order.delivery_date)}: {plan.name}{_variant_name(session, order.variant_id)} "
+        f"x{order.quantity} "
         f"({rp(order.total)}), {STATUS_LABEL[order.status]}"
     )
 
@@ -282,7 +329,25 @@ def _order_plan(session, conv, customer, word, now):
         chosen = session.get(Plan, ids[int(word) - 1])
     if chosen is None:
         return ["Pilihan tidak dikenal. Balas nomor paket, atau BATAL."]
-    _set(conv, "order_date", plan_id=chosen.id)
+    blocked = _allergy_block(session, customer, chosen)
+    if blocked:
+        return [blocked] + _to_menu(conv, customer)
+    prompt = _variant_prompt(session, chosen)
+    if prompt:
+        _set(conv, "order_variant", plan_id=chosen.id, variant_ids=prompt[0])
+        return [prompt[1]]
+    return _ask_order_date(conv, chosen, None)
+
+
+def _order_variant(session, conv, customer, word, now):
+    ok, variant_id = _pick_variant(conv.context, word)
+    if not ok:
+        return ["Pilihan tidak dikenal. Balas nomor varian, atau BATAL."]
+    return _ask_order_date(conv, session.get(Plan, conv.context["plan_id"]), variant_id)
+
+
+def _ask_order_date(conv, chosen, variant_id):
+    _set(conv, "order_date", plan_id=chosen.id, variant_id=variant_id)
     return [
         f"{chosen.name}. Untuk tanggal berapa? Ketik BESOK, LUSA, atau tanggal seperti 15/12. "
         "Pesanan ditutup pukul "
@@ -301,7 +366,13 @@ def _order_date(session, conv, customer, word, now):
     closure = session.get(KitchenClosure, d)
     if closure is not None:
         return [f"Dapur tutup pada {fmt_date(d)}: {closure.reason}. Pilih tanggal lain."]
-    _set(conv, "order_qty", plan_id=conv.context["plan_id"], date=d.isoformat())
+    _set(
+        conv,
+        "order_qty",
+        plan_id=conv.context["plan_id"],
+        variant_id=conv.context.get("variant_id"),
+        date=d.isoformat(),
+    )
     return ["Berapa porsi? (1 sampai 50)"]
 
 
@@ -313,8 +384,10 @@ def _order_qty(session, conv, customer, word, now):
     d = date.fromisoformat(ctx["date"])
     qty = int(word)
     total = qty * plan.daily_price
-    _set(conv, "order_confirm", plan_id=plan.id, date=d.isoformat(), qty=qty)
-    text = f"Konfirmasi: {plan.name} x{qty} untuk {fmt_date(d)}, total {rp(total)}."
+    variant_id = ctx.get("variant_id")
+    _set(conv, "order_confirm", plan_id=plan.id, variant_id=variant_id, date=d.isoformat(), qty=qty)
+    name = f"{plan.name}{_variant_name(session, variant_id)}"
+    text = f"Konfirmasi: {name} x{qty} untuk {fmt_date(d)}, total {rp(total)}."
     balance = ledger.customer_balance(session, customer)
     if balance < total:
         text += (
@@ -331,7 +404,9 @@ def _order_confirm(session, conv, customer, word, now):
     plan = session.get(Plan, ctx["plan_id"])
     d = date.fromisoformat(ctx["date"])
     try:
-        order = orders.place_order(session, customer, plan, d, ctx["qty"], now=now)
+        order = orders.place_order(
+            session, customer, plan, d, ctx["qty"], now=now, variant_id=ctx.get("variant_id")
+        )
     except orders.DuplicateOrder:
         return ["Pesanan yang sama sudah ada untuk tanggal itu."] + _to_menu(conv, customer)
     except orders.CutoffPassed:
@@ -432,7 +507,26 @@ def _sub_plan(session, conv, customer, word, now):
     ids = conv.context.get("plan_ids", [])
     if not (word.isdigit() and 1 <= int(word) <= len(ids)):
         return ["Pilihan tidak dikenal. Balas nomor paket, atau BATAL."]
-    _set(conv, "sub_days", plan_id=ids[int(word) - 1])
+    plan = session.get(Plan, ids[int(word) - 1])
+    blocked = _allergy_block(session, customer, plan)
+    if blocked:
+        return [blocked] + _to_menu(conv, customer)
+    prompt = _variant_prompt(session, plan)
+    if prompt:
+        _set(conv, "sub_variant", plan_id=plan.id, variant_ids=prompt[0])
+        return [prompt[1]]
+    return _ask_sub_days(conv, plan, None)
+
+
+def _sub_variant(session, conv, customer, word, now):
+    ok, variant_id = _pick_variant(conv.context, word)
+    if not ok:
+        return ["Pilihan tidak dikenal. Balas nomor varian, atau BATAL."]
+    return _ask_sub_days(conv, session.get(Plan, conv.context["plan_id"]), variant_id)
+
+
+def _ask_sub_days(conv, plan, variant_id):
+    _set(conv, "sub_days", plan_id=plan.id, variant_id=variant_id)
     return ["Hari apa saja? Contoh: senin-jumat, sen,rab,jum, atau setiap hari."]
 
 
@@ -440,7 +534,9 @@ def _sub_days(session, conv, customer, word, now):
     days = subscriptions.parse_weekdays(word)
     if days is None:
         return ["Hari tidak dikenali. Contoh: senin-jumat, sen,rab,jum, atau setiap hari."]
-    _set(conv, "sub_qty", plan_id=conv.context["plan_id"], days=days)
+    _set(
+        conv, "sub_qty", plan_id=conv.context["plan_id"], variant_id=conv.context.get("variant_id"), days=days
+    )
     return ["Berapa porsi per hari? (1 sampai 50)"]
 
 
@@ -451,9 +547,11 @@ def _sub_qty(session, conv, customer, word, now):
     plan = session.get(Plan, ctx["plan_id"])
     qty = int(word)
     first = subscriptions.first_orderable_date(now)
-    _set(conv, "sub_confirm", plan_id=plan.id, days=ctx["days"], qty=qty)
+    variant_id = ctx.get("variant_id")
+    _set(conv, "sub_confirm", plan_id=plan.id, variant_id=variant_id, days=ctx["days"], qty=qty)
     text = (
-        f"Konfirmasi langganan: {plan.name} x{qty}, {subscriptions.describe_weekdays(ctx['days'])}, "
+        f"Konfirmasi langganan: {plan.name}{_variant_name(session, variant_id)} x{qty}, "
+        f"{subscriptions.describe_weekdays(ctx['days'])}, "
         f"{rp(qty * plan.daily_price)} per hari. Pengiriman pertama {fmt_date(first)}."
         "\nPesanan dibuat otomatis 7 hari ke depan dan ditagih dari saldo tiap hari saat batas jam. "
         "Anda bisa melewati, menjeda, atau berhenti kapan saja sebelum batas jam."
@@ -469,7 +567,9 @@ def _sub_confirm(session, conv, customer, word, now):
     ctx = conv.context
     plan = session.get(Plan, ctx["plan_id"])
     try:
-        sub = subscriptions.create_subscription(session, customer, plan, ctx["days"], ctx["qty"], now=now)
+        sub = subscriptions.create_subscription(
+            session, customer, plan, ctx["days"], ctx["qty"], now=now, variant_id=ctx.get("variant_id")
+        )
     except subscriptions.DuplicateSubscription:
         return [
             "Anda sudah punya langganan untuk paket itu. Gunakan JEDA atau BERHENTI LANGGANAN."
@@ -618,4 +718,30 @@ def _create_topup(session, conv, customer, amount, code, now):
     return [
         payment.instructions,
         "Setelah transfer, tidak perlu konfirmasi: kami kabari begitu pembayaran masuk.",
+    ]
+
+
+def _allergy_command(conv, customer, text):
+    if not text:
+        return [
+            f"Alergi yang tercatat: {allergens.describe(customer.allergies or [])}. "
+            "Untuk mengubah, ketik ALERGI diikuti daftar, mis. ALERGI telur, kacang. "
+            "Ketik ALERGI TIDAK ADA untuk menghapus. Pilihan: "
+            + ", ".join(allergens.ALLERGENS.values())
+            + "."
+        ]
+    if text.strip() in allergens.NONE_WORDS:
+        customer.allergies = []
+        return ["Catatan alergi dihapus."]
+    codes, unknown = allergens.parse(text)
+    if unknown:
+        return [
+            f"Saya belum mengenal: {', '.join(unknown)}. Pilihan: "
+            + ", ".join(allergens.ALLERGENS.values())
+            + ". Untuk yang lain, ketik ADMIN."
+        ]
+    customer.allergies = codes
+    return [
+        f"Alergi dicatat: {allergens.describe(codes)}. Paket yang mengandungnya tidak bisa dipesan lewat chat. "
+        "Catatan ini alat bantu; bila alergi Anda berat, tetap tanyakan ke admin."
     ]
