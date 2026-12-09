@@ -184,7 +184,7 @@ Nama usaha, logo, dan warna aksen; paket, menu, harga, dan daftar alergen; jam b
 
 ## Status
 
-Fase 1 sampai 3 (inti, langganan dan jeda, produksi dan peramalan) sudah dikerjakan beserta panel admin, dicakup 230 tes backend dan 53 tes panel:
+Fase 1 sampai 3 (inti, langganan dan jeda, produksi dan peramalan) sudah dikerjakan beserta panel admin, dicakup 240 tes backend dan 59 tes panel:
 
 **Backend**
 - Skema PostgreSQL dengan migrasi Alembic; buku besar hanya bisa ditambah dan diseimbangkan saat commit oleh trigger database, bukan hanya oleh kode aplikasi.
@@ -220,14 +220,19 @@ Fase 1 sampai 3 (inti, langganan dan jeda, produksi dan peramalan) sudah dikerja
 - Yang meragukan tidak dikreditkan otomatis: kode tidak dikenal, jumlah beda, atau pembayaran kedua untuk kode yang sudah dibayar masuk **antrean tak cocok**. Di panel, admin mencocokkannya ke pelanggan (di atas `ADMIN_TOPUP_LIMIT` hanya pemilik) atau menutupnya dengan alasan (mis. dikembalikan ke pengirim). Setiap keputusan diaudit.
 - Ini kontrak adaptor, bukan integrasi gerbang: memetakan penyedia tertentu (virtual account, QRIS) ke isi webhook dan skema tanda tangannya belum dikerjakan, dan belum ada uji dengan penyedia atau bank sungguhan.
 
+**Manajemen pengguna** (khusus pemilik)
+- Membuat pengguna panel, mengubah peran, menonaktifkan atau mengaktifkan kembali, menyetel kata sandi baru, membuka akun yang terkunci, dan mengeluarkan pengguna dari semua perangkat. Pemilik pertama tetap dibuat dari baris perintah.
+- Perubahan peran atau status, setel ulang kata sandi, dan keluarkan langsung mencabut sesi pengguna itu yang sedang berjalan. Setel ulang kata sandi juga membuka kunci. Kata sandi tidak pernah masuk log audit.
+- Pengaman: pemilik tidak bisa menurunkan atau menonaktifkan akunnya sendiri, dan pemilik aktif terakhir tidak bisa dicopot, sehingga instalasi tidak bisa mengunci dirinya sendiri.
+
 **Panel admin** (`admin/`, Vue 3)
-- Dasbor (porsi besok dan grafik 7 hari, jumlah pelanggan, total saldo, batas jam berikutnya, percakapan yang menunggu manusia, langganan aktif dan dijeda), pelanggan dengan pencarian dan halaman detail (saldo, buku besar, pesanan), formulir top-up dengan langkah konfirmasi dan kunci idempotensi yang aman diulang, pesanan per hari dan status dengan penjalanan batas jam yang dikonfirmasi, percakapan yang diserahkan, langganan (jeda, lanjut, berhenti, dan ubah, dengan konfirmasi), hari libur dapur (pemilik menutup dan membuka, admin melihat), paket (pemilik mengubah, admin hanya melihat), produksi (perkiraan, koreksi pemilik, juru masak mencatat hasil, daftar belanja), bahan dan resep, dan log audit khusus pemilik.
+- Dasbor (porsi besok dan grafik 7 hari, jumlah pelanggan, total saldo, batas jam berikutnya, percakapan yang menunggu manusia, langganan aktif dan dijeda), pelanggan dengan pencarian dan halaman detail (saldo, buku besar, pesanan), formulir top-up dengan langkah konfirmasi dan kunci idempotensi yang aman diulang, pesanan per hari dan status dengan penjalanan batas jam yang dikonfirmasi, percakapan yang diserahkan, langganan (jeda, lanjut, berhenti, dan ubah, dengan konfirmasi), hari libur dapur (pemilik menutup dan membuka, admin melihat), paket (pemilik mengubah, admin hanya melihat), produksi (perkiraan, koreksi pemilik, juru masak mencatat hasil, daftar belanja), bahan dan resep, pengguna (khusus pemilik), dan log audit khusus pemilik.
 - Tema terang dan gelap, gaya fokus papan ketik, dan tata letak yang berfungsi di ponsel.
 - Aksi yang menyentuh uang selalu meminta konfirmasi, dan log audit mencatat siapa melakukan apa.
 
 **Peran di panel:** pemilik (semuanya) dan admin (pelanggan, top-up sampai `ADMIN_TOPUP_LIMIT`, pesanan, batas jam, percakapan; paket, resep, dan perkiraan 7 hari hanya baca; tanpa log audit). Juru masak hanya melihat lembar produksi dan bahan, mencatat hasil dan stok, dan tidak mendapat data pelanggan, saldo, atau pendapatan (ditegakkan oleh API, dan menu panel hanya menampilkan halaman dapur). Peran kurir bisa masuk tetapi belum punya halaman.
 
-Belum ada: pemetaan gerbang pembayaran sungguhan (virtual account, QRIS), pembedaan paket mingguan dan bulanan (langganan sementara berupa pola hari), pencocokan alergi dan aturan minimum pesanan, pesan pemberitahuan pengiriman, penanda alergi dan varian di lembar produksi, laporan akurasi perkiraan dan sisa masakan, rute kurir, voucher, layar manajemen pengguna (pengguna dibuat dari baris perintah), Redis dan Dramatiq (penjadwal berjalan di proses API), dan pengujian dengan nomor WhatsApp sungguhan. Panel diperiksa manual di browser terhadap API lokal; belum ada tes browser otomatis.
+Belum ada: pemetaan gerbang pembayaran sungguhan (virtual account, QRIS), pembedaan paket mingguan dan bulanan (langganan sementara berupa pola hari), pencocokan alergi dan aturan minimum pesanan, pesan pemberitahuan pengiriman, penanda alergi dan varian di lembar produksi, laporan akurasi perkiraan dan sisa masakan, rute kurir, voucher, Redis dan Dramatiq (penjadwal berjalan di proses API), dan pengujian dengan nomor WhatsApp sungguhan. Panel diperiksa manual di browser terhadap API lokal; belum ada tes browser otomatis.
 
 ## Memulai
 
