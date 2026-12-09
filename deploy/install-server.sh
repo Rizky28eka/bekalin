@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Dijalankan SEBAGAI ROOT di server, dari folder /opt/bekalin yang sudah berisi kode (lihat deploy.sh).
-# Idempotent: aman diulang. Tidak memakai Docker. Tidak menyentuh firewall.
+# Idempotent: aman diulang. Tidak memakai Docker. Tidak menyentuh firewall, situs nginx lain, atau database lain.
 set -euo pipefail
 
 DOMAIN="${DOMAIN:-bekalin.hellobolo.id}"
@@ -28,8 +28,7 @@ if [ ! -f "$ENV_FILE" ]; then
   runuser -u postgres -- psql -v ON_ERROR_STOP=1 -c "DO \$\$ BEGIN IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname='bekalin') THEN CREATE ROLE bekalin LOGIN PASSWORD '$DB_PASS'; ELSE ALTER ROLE bekalin PASSWORD '$DB_PASS'; END IF; END \$\$;" >/dev/null
   runuser -u postgres -- psql -tc "SELECT 1 FROM pg_database WHERE datname='bekalin'" | grep -q 1 \
     || runuser -u postgres -- createdb -O bekalin bekalin
-  umask 027
-  cat > "$ENV_FILE" <<ENVEOF
+  (umask 027; cat > "$ENV_FILE" <<ENVEOF
 ENVIRONMENT=production
 DATABASE_URL=postgresql+psycopg://bekalin:${DB_PASS}@127.0.0.1:5432/bekalin
 SESSION_SECRET=$(openssl rand -hex 32)
@@ -43,6 +42,7 @@ FAILED_DELIVERY_RULE=refund
 WHATSAPP_ENABLED=false
 PAYMENT_ENABLED=false
 ENVEOF
+  )
   chown root:bekalin "$ENV_FILE"; chmod 640 "$ENV_FILE"
   echo "   $ENV_FILE dibuat (rahasia dibuat acak, tidak ditampilkan)"
 else
@@ -53,6 +53,7 @@ echo "== python"
 [ -d "$APP/venv" ] || python3 -m venv "$APP/venv"
 "$APP/venv/bin/pip" install -q --upgrade pip
 "$APP/venv/bin/pip" install -q -r "$APP/deploy/requirements.txt"
+chmod -R a+rX "$APP/venv"
 chown -R bekalin:bekalin "$APP/backend"
 
 echo "== migrasi"
@@ -75,7 +76,7 @@ install -m 644 "$APP/deploy/bekalin-proxy.conf" /etc/nginx/snippets/bekalin-prox
 install -m 644 "$APP/deploy/bekalin-limits.conf" /etc/nginx/conf.d/bekalin-limits.conf
 install -m 644 "$APP/deploy/nginx-bekalin.conf" /etc/nginx/sites-available/bekalin
 ln -sf /etc/nginx/sites-available/bekalin /etc/nginx/sites-enabled/bekalin
-rm -f /etc/nginx/sites-enabled/default
+# Konfigurasi bawaan nginx (default) sengaja TIDAK dihapus: server ini bisa melayani situs lain.
 nginx -t
 systemctl reload nginx
 
