@@ -402,6 +402,7 @@ class PlanPatch(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=60)
     daily_price: int | None = Field(default=None, gt=0, le=10_000_000)
     active: bool | None = None
+    safety_margin_percent: int | None = Field(default=None, ge=0, le=50)
 
 
 def _plan_row(p: Plan) -> dict:
@@ -412,6 +413,7 @@ def _plan_row(p: Plan) -> dict:
         "meal_type": p.meal_type,
         "daily_price": p.daily_price,
         "active": p.active,
+        "safety_margin_percent": p.safety_margin_percent,
     }
 
 
