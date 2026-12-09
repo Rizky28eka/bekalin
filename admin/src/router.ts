@@ -13,6 +13,7 @@ export const routes = [
   { path: '/produksi', name: 'production', component: () => import('./views/ProductionView.vue'), meta: { kitchen: true } },
   { path: '/bahan', name: 'ingredients', component: () => import('./views/IngredientsView.vue'), meta: { kitchen: true } },
   { path: '/pembayaran', name: 'payments', component: () => import('./views/PaymentsView.vue') },
+  { path: '/laporan', name: 'reports', component: () => import('./views/ReportsView.vue') },
   { path: '/paket', name: 'plans', component: () => import('./views/PlansView.vue') },
   { path: '/pengguna', name: 'users', component: () => import('./views/UsersView.vue'), meta: { roles: ['owner'] } },
   { path: '/audit', name: 'audit', component: () => import('./views/AuditView.vue'), meta: { roles: ['owner'] } },
