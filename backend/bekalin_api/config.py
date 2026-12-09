@@ -1,3 +1,6 @@
+from datetime import time
+from functools import lru_cache
+
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -7,6 +10,23 @@ class Settings(BaseSettings):
     app_name: str = "Bekalin API"
     environment: str = "development"
 
+    database_url: str = "postgresql+psycopg://bekalin@127.0.0.1:54329/bekalin"
 
+    # Aturan batas jam: pesanan untuk tanggal D ditutup pada jam ini di hari D-1 (zona waktu usaha).
+    timezone: str = "Asia/Jakarta"
+    cutoff_time: time = time(18, 0)
+
+    # Kunci API admin untuk fase 1 (login panel menyusul). Kosong = endpoint admin mati.
+    admin_api_key: str = ""
+
+    # Adaptor WhatsApp: bisa dimatikan lewat konfigurasi. Simulator dipakai bila mati.
+    whatsapp_enabled: bool = False
+    whatsapp_verify_token: str = ""
+    whatsapp_app_secret: str = ""
+    whatsapp_token: str = ""
+    whatsapp_phone_number_id: str = ""
+
+
+@lru_cache
 def get_settings() -> Settings:
     return Settings()
