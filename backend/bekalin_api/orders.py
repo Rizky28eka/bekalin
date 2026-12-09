@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from bekalin_api import ledger
 from bekalin_api.config import Settings, get_settings
-from bekalin_api.models import Customer, Order, Plan
+from bekalin_api.models import Customer, KitchenClosure, Order, Plan
 
 MAX_QUANTITY = 50
 
@@ -32,6 +32,10 @@ class DuplicateOrder(OrderError):
 
 
 class InvalidQuantity(OrderError):
+    pass
+
+
+class KitchenClosed(OrderError):
     pass
 
 
@@ -72,6 +76,9 @@ def place_order(
         raise InvalidQuantity(f"jumlah harus 1 sampai {MAX_QUANTITY}")
     if now >= cutoff_at(delivery_date):
         raise CutoffPassed(f"batas jam untuk {delivery_date} sudah lewat")
+    closure = session.get(KitchenClosure, delivery_date)
+    if closure is not None:
+        raise KitchenClosed(f"dapur tutup pada {delivery_date}: {closure.reason}")
     order = Order(
         customer_id=customer.id,
         plan_id=plan.id,
