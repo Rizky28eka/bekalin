@@ -48,6 +48,8 @@ class Plan(Base):
     daily_price: Mapped[int] = mapped_column(BigInteger)
     active: Mapped[bool] = mapped_column(Boolean, default=True)
     safety_margin_percent: Mapped[int] = mapped_column(SmallInteger, default=0)
+    weekly_discount_percent: Mapped[int] = mapped_column(SmallInteger, default=0)
+    monthly_discount_percent: Mapped[int] = mapped_column(SmallInteger, default=0)
 
 
 class LedgerAccount(Base):
@@ -165,6 +167,11 @@ class Subscription(Base):
     status: Mapped[str] = mapped_column(String, default="active")
     paused_until: Mapped[date | None] = mapped_column(Date)
     variant_id: Mapped[int | None] = mapped_column(ForeignKey("plan_variants.id"))
+    term: Mapped[str] = mapped_column(String, default="open")  # open | weekly | monthly
+    term_start: Mapped[date | None] = mapped_column(Date)
+    term_end: Mapped[date | None] = mapped_column(Date)
+    auto_renew: Mapped[bool] = mapped_column(Boolean, default=True)
+    discount_percent: Mapped[int] = mapped_column(SmallInteger, default=0)
     start_date: Mapped[date] = mapped_column(Date)
     end_date: Mapped[date | None] = mapped_column(Date)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

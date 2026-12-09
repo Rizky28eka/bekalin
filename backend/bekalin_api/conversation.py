@@ -190,6 +190,7 @@ def handle_message(session: Session, phone: str, text: str, *, now: datetime | N
         "stop_confirm": _stop_confirm,
         "order_variant": _order_variant,
         "sub_variant": _sub_variant,
+        "sub_term": _sub_term,
         "topup_amount": _topup_amount,
         "topup_voucher": _topup_voucher,
     }.get(conv.state, _idle)
@@ -478,7 +479,11 @@ def _sub_line(session: Session, sub: Subscription) -> str:
     )
     if sub.status == "paused":
         text += f" sampai {fmt_date(sub.paused_until)}" if sub.paused_until else " tanpa batas"
-    return text + ")"
+    text += ")"
+    if sub.term != "open":
+        label = subscriptions.TERM_LABEL[sub.term]
+        text += f", {label} hemat {sub.discount_percent}% sampai {fmt_date(sub.term_end)}"
+    return text
 
 
 def _sub_overview(session, customer):
@@ -515,18 +520,48 @@ def _sub_plan(session, conv, customer, word, now):
     if prompt:
         _set(conv, "sub_variant", plan_id=plan.id, variant_ids=prompt[0])
         return [prompt[1]]
-    return _ask_sub_days(conv, plan, None)
+    return _ask_sub_term(conv, plan, None)
 
 
 def _sub_variant(session, conv, customer, word, now):
     ok, variant_id = _pick_variant(conv.context, word)
     if not ok:
         return ["Pilihan tidak dikenal. Balas nomor varian, atau BATAL."]
-    return _ask_sub_days(conv, session.get(Plan, conv.context["plan_id"]), variant_id)
+    return _ask_sub_term(conv, session.get(Plan, conv.context["plan_id"]), variant_id)
 
 
-def _ask_sub_days(conv, plan, variant_id):
-    _set(conv, "sub_days", plan_id=plan.id, variant_id=variant_id)
+def _term_options(plan: Plan) -> list[tuple[str, str]]:
+    options = [("open", "Fleksibel, tanpa masa, harga normal")]
+    for term, percent in (
+        ("weekly", plan.weekly_discount_percent),
+        ("monthly", plan.monthly_discount_percent),
+    ):
+        if percent:
+            options.append(
+                (term, f"{subscriptions.TERM_LABEL[term].capitalize()}, hemat {percent}% per porsi")
+            )
+    return options
+
+
+def _ask_sub_term(conv, plan, variant_id):
+    options = _term_options(plan)
+    if len(options) == 1:  # paket tanpa diskon masa: langsung ke pilihan hari seperti biasa
+        return _ask_sub_days(conv, plan, variant_id, "open")
+    _set(conv, "sub_term", plan_id=plan.id, variant_id=variant_id, terms=[t for t, _ in options])
+    lines = [f"{i}. {label}" for i, (_, label) in enumerate(options, 1)]
+    return ["Pilih jenis langganan (balas nomor):\n" + "\n".join(lines)]
+
+
+def _sub_term(session, conv, customer, word, now):
+    terms = conv.context.get("terms", [])
+    if not (word.isdigit() and 1 <= int(word) <= len(terms)):
+        return ["Pilihan tidak dikenal. Balas nomor jenis langganan, atau BATAL."]
+    plan = session.get(Plan, conv.context["plan_id"])
+    return _ask_sub_days(conv, plan, conv.context.get("variant_id"), terms[int(word) - 1])
+
+
+def _ask_sub_days(conv, plan, variant_id, term="open"):
+    _set(conv, "sub_days", plan_id=plan.id, variant_id=variant_id, term=term)
     return ["Hari apa saja? Contoh: senin-jumat, sen,rab,jum, atau setiap hari."]
 
 
@@ -534,9 +569,11 @@ def _sub_days(session, conv, customer, word, now):
     days = subscriptions.parse_weekdays(word)
     if days is None:
         return ["Hari tidak dikenali. Contoh: senin-jumat, sen,rab,jum, atau setiap hari."]
+    ctx = conv.context
     _set(
-        conv, "sub_qty", plan_id=conv.context["plan_id"], variant_id=conv.context.get("variant_id"), days=days
-    )
+        conv, "sub_qty", plan_id=ctx["plan_id"], variant_id=ctx.get("variant_id"),
+        term=ctx.get("term", "open"), days=days,
+    )  # fmt: skip
     return ["Berapa porsi per hari? (1 sampai 50)"]
 
 
@@ -548,15 +585,25 @@ def _sub_qty(session, conv, customer, word, now):
     qty = int(word)
     first = subscriptions.first_orderable_date(now)
     variant_id = ctx.get("variant_id")
-    _set(conv, "sub_confirm", plan_id=plan.id, variant_id=variant_id, days=ctx["days"], qty=qty)
+    term = ctx.get("term", "open")
+    percent = subscriptions.plan_discount(plan, term)
+    price = subscriptions.discounted_price(plan, percent)
+    _set(conv, "sub_confirm", plan_id=plan.id, variant_id=variant_id, term=term, days=ctx["days"], qty=qty)
     text = (
         f"Konfirmasi langganan: {plan.name}{_variant_name(session, variant_id)} x{qty}, "
         f"{subscriptions.describe_weekdays(ctx['days'])}, "
-        f"{rp(qty * plan.daily_price)} per hari. Pengiriman pertama {fmt_date(first)}."
+        f"{rp(qty * price)} per hari. Pengiriman pertama {fmt_date(first)}."
         "\nPesanan dibuat otomatis 7 hari ke depan dan ditagih dari saldo tiap hari saat batas jam. "
         "Anda bisa melewati, menjeda, atau berhenti kapan saja sebelum batas jam."
     )
-    if ledger.customer_balance(session, customer) < qty * plan.daily_price:
+    if term != "open":
+        end = subscriptions.term_end_for(term, first)
+        text += (
+            f"\nLangganan {subscriptions.TERM_LABEL[term]}: hemat {percent}% (harga {rp(price)} per porsi) "
+            f"sampai {fmt_date(end)}, lalu diperpanjang otomatis dengan harga paket saat itu. "
+            "Ketik BERHENTI LANGGANAN kapan saja untuk menghentikan."
+        )
+    if ledger.customer_balance(session, customer) < qty * price:
         text += "\nSaldo Anda belum cukup untuk hari pertama; isi saldo sebelum batas jam agar tidak dilepas."
     return [text + "\nBalas YA untuk konfirmasi, atau BATAL."]
 
@@ -568,7 +615,14 @@ def _sub_confirm(session, conv, customer, word, now):
     plan = session.get(Plan, ctx["plan_id"])
     try:
         sub = subscriptions.create_subscription(
-            session, customer, plan, ctx["days"], ctx["qty"], now=now, variant_id=ctx.get("variant_id")
+            session,
+            customer,
+            plan,
+            ctx["days"],
+            ctx["qty"],
+            now=now,
+            variant_id=ctx.get("variant_id"),
+            term=ctx.get("term", "open"),
         )
     except subscriptions.DuplicateSubscription:
         return [

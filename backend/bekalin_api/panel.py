@@ -397,6 +397,8 @@ class PlanPatch(BaseModel):
     daily_price: int | None = Field(default=None, gt=0, le=10_000_000)
     active: bool | None = None
     safety_margin_percent: int | None = Field(default=None, ge=0, le=50)
+    weekly_discount_percent: int | None = Field(default=None, ge=0, le=50)
+    monthly_discount_percent: int | None = Field(default=None, ge=0, le=50)
 
 
 def _plan_row(p: Plan) -> dict:
@@ -408,6 +410,8 @@ def _plan_row(p: Plan) -> dict:
         "daily_price": p.daily_price,
         "active": p.active,
         "safety_margin_percent": p.safety_margin_percent,
+        "weekly_discount_percent": p.weekly_discount_percent,
+        "monthly_discount_percent": p.monthly_discount_percent,
     }
 
 
@@ -484,6 +488,10 @@ def _sub_row(session: Session, sub: Subscription) -> dict:
         "status": sub.status, "paused_until": sub.paused_until.isoformat() if sub.paused_until else None,
         "start_date": sub.start_date.isoformat(),
         "end_date": sub.end_date.isoformat() if sub.end_date else None,
+        "term": sub.term, "term_label": subscriptions.TERM_LABEL[sub.term],
+        "term_end": sub.term_end.isoformat() if sub.term_end else None,
+        "auto_renew": sub.auto_renew, "discount_percent": sub.discount_percent,
+        "unit_price": subscriptions.discounted_price(plan, sub.discount_percent),
     }  # fmt: skip
 
 
@@ -515,12 +523,15 @@ class SubscriptionIn(BaseModel):
     plan_id: int
     weekdays: list[int] = Field(min_length=1, max_length=7)
     quantity: int = Field(ge=1, le=50)
+    term: str = "open"
+    auto_renew: bool = True
 
 
 class SubscriptionPatch(BaseModel):
     plan_id: int | None = None
     weekdays: list[int] | None = Field(default=None, min_length=1, max_length=7)
     quantity: int | None = Field(default=None, ge=1, le=50)
+    auto_renew: bool | None = None
 
 
 class PauseIn(BaseModel):
@@ -547,7 +558,9 @@ def create_subscription(
     if customer is None or plan is None:
         raise HTTPException(status_code=404, detail="pelanggan atau paket tidak ditemukan")
     try:
-        sub = subscriptions.create_subscription(session, customer, plan, data.weekdays, data.quantity)
+        sub = subscriptions.create_subscription(
+            session, customer, plan, data.weekdays, data.quantity, term=data.term, auto_renew=data.auto_renew
+        )
     except subscriptions.DuplicateSubscription as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
     except subscriptions.SubscriptionError as exc:
@@ -567,6 +580,8 @@ def update_subscription(
         raise HTTPException(status_code=404, detail="paket tidak ditemukan")
     try:
         subscriptions.update(session, sub, plan=plan, weekdays=data.weekdays, quantity=data.quantity)
+        if data.auto_renew is not None:
+            sub.auto_renew = data.auto_renew
     except subscriptions.DuplicateSubscription as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
     except subscriptions.SubscriptionError as exc:

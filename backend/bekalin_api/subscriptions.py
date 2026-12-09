@@ -10,6 +10,7 @@ hari yang tidak jadi dikirim memang tidak pernah ditagih. Aturan inti:
 - Perubahan berlaku mulai batas jam berikutnya: pesanan hari yang batas jamnya sudah lewat tidak disentuh.
 """
 
+import calendar
 import re
 from datetime import date, datetime, timedelta
 
@@ -105,6 +106,54 @@ def _eligible(sub: Subscription, d: date, closures: set[date]) -> bool:
     return True
 
 
+TERMS = ("open", "weekly", "monthly")
+TERM_LABEL = {"open": "fleksibel", "weekly": "mingguan", "monthly": "bulanan"}
+
+
+def plan_discount(plan: Plan, term: str) -> int:
+    return {"weekly": plan.weekly_discount_percent, "monthly": plan.monthly_discount_percent}.get(
+        term, 0
+    ) or 0
+
+
+def discounted_price(plan: Plan, percent: int) -> int:
+    """Harga per porsi setelah diskon masa, dibulatkan ke bawah ke rupiah penuh."""
+    return plan.daily_price * (100 - percent) // 100
+
+
+def _add_month(d: date) -> date:
+    year, month = d.year + d.month // 12, d.month % 12 + 1
+    return date(year, month, min(d.day, calendar.monthrange(year, month)[1]))
+
+
+def term_end_for(term: str, start: date) -> date | None:
+    if term == "weekly":
+        return start + timedelta(days=6)
+    if term == "monthly":
+        return _add_month(start) - timedelta(days=1)
+    return None
+
+
+def _renew_until(sub: Subscription, plan: Plan, day: date) -> None:
+    """Majukan masa (dan diskonnya, sesuai harga paket saat ini) sampai mencakup `day`."""
+    while sub.term_end < day:
+        sub.term_start = sub.term_end + timedelta(days=1)
+        sub.term_end = term_end_for(sub.term, sub.term_start)
+        sub.discount_percent = plan_discount(plan, sub.term)
+
+
+def _end_expired_terms(session: Session, today: date) -> None:
+    for sub in session.scalars(
+        select(Subscription).where(
+            Subscription.status.in_(OPEN_STATUSES),
+            Subscription.term != "open",
+            Subscription.auto_renew.is_(False),
+            Subscription.term_end < today,
+        )
+    ):
+        sub.status, sub.paused_until = "stopped", None
+
+
 def _end_finished_pauses(session: Session, today: date) -> None:
     for sub in session.scalars(
         select(Subscription).where(Subscription.status == "paused", Subscription.paused_until <= today)
@@ -118,6 +167,7 @@ def generate_orders(
     """Buat pesanan langganan yang belum ada untuk jendela ke depan. Aman dipanggil berulang."""
     now = now or orders.now_local()
     _end_finished_pauses(session, now.date())
+    _end_expired_terms(session, now.date())
     first = first_orderable_date(now)
     last = now.date() + timedelta(days=get_settings().generation_horizon_days)
     if last < first:
@@ -158,10 +208,15 @@ def generate_orders(
         )
         d = first
         while d <= last:
+            if sub.term != "open" and d > sub.term_end:
+                if not sub.auto_renew:
+                    break  # masa habis dan tidak diperpanjang: tidak ada pesanan setelahnya
+                _renew_until(sub, plan, d)
             if _eligible(sub, d, closures) and d not in own and d not in manual:
                 order = Order(
                     customer_id=sub.customer_id, plan_id=sub.plan_id, delivery_date=d,
-                    quantity=sub.quantity, unit_price=plan.daily_price, status="placed",
+                    quantity=sub.quantity, unit_price=discounted_price(plan, sub.discount_percent),
+                    status="placed",
                     subscription_id=sub.id, variant_id=sub.variant_id,
                 )  # fmt: skip
                 try:
@@ -205,18 +260,24 @@ def _validate(weekdays: list[int], quantity: int) -> list[int]:
 def create_subscription(
     session: Session, customer: Customer, plan: Plan, weekdays: list[int], quantity: int,
     *, now: datetime | None = None, end_date: date | None = None, variant_id: int | None = None,
+    term: str = "open", auto_renew: bool = True,
 ) -> Subscription:  # fmt: skip
     now = now or orders.now_local()
     days = _validate(weekdays, quantity)
     if not plan.active:
         raise SubscriptionError("paket tidak aktif")
+    if term not in TERMS:
+        raise SubscriptionError("masa langganan harus fleksibel, mingguan, atau bulanan")
     try:
         allergens.check_variant(session, plan, variant_id)
     except allergens.AllergenError as exc:
         raise SubscriptionError(str(exc)) from exc
+    start = first_orderable_date(now)
     sub = Subscription(
+        term=term, term_start=start if term != "open" else None, term_end=term_end_for(term, start),
+        auto_renew=auto_renew, discount_percent=plan_discount(plan, term),
         variant_id=variant_id, customer_id=customer.id, plan_id=plan.id, weekdays=days, quantity=quantity,
-        status="active", start_date=first_orderable_date(now), end_date=end_date,
+        status="active", start_date=start, end_date=end_date,
     )  # fmt: skip
     try:
         with session.begin_nested():
@@ -271,6 +332,9 @@ def update(
     sub.weekdays, sub.quantity = days, quantity or sub.quantity
     if plan is not None:
         sub.plan_id = plan.id
+        sub.discount_percent = plan_discount(
+            plan, sub.term
+        )  # diskon mengikuti paket baru mulai batas jam berikutnya
     try:
         with session.begin_nested():
             session.flush()
