@@ -43,6 +43,7 @@ class Plan(Base):
     meal_type: Mapped[str] = mapped_column(String)
     daily_price: Mapped[int] = mapped_column(BigInteger)
     active: Mapped[bool] = mapped_column(Boolean, default=True)
+    safety_margin_percent: Mapped[int] = mapped_column(SmallInteger, default=0)
 
 
 class LedgerAccount(Base):
@@ -173,3 +174,47 @@ class KitchenClosure(Base):
     reason: Mapped[str] = mapped_column(Text)
     created_by: Mapped[str] = mapped_column(String)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+INGREDIENT_UNITS = ("g", "ml", "pcs")
+
+
+class Ingredient(Base):
+    __tablename__ = "ingredients"
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    name: Mapped[str] = mapped_column(String, unique=True)
+    unit: Mapped[str] = mapped_column(String)
+    supplier: Mapped[str | None] = mapped_column(String)
+    stock: Mapped[int] = mapped_column(BigInteger, default=0)
+    active: Mapped[bool] = mapped_column(Boolean, default=True)
+
+
+class RecipeLine(Base):
+    __tablename__ = "recipe_lines"
+
+    plan_id: Mapped[int] = mapped_column(ForeignKey("plans.id"), primary_key=True)
+    ingredient_id: Mapped[int] = mapped_column(ForeignKey("ingredients.id"), primary_key=True)
+    quantity: Mapped[int] = mapped_column(BigInteger)  # per porsi, dalam satuan bahan
+    waste_percent: Mapped[int] = mapped_column(SmallInteger, default=0)
+
+
+class ForecastOverride(Base):
+    __tablename__ = "forecast_overrides"
+
+    delivery_date: Mapped[date] = mapped_column(Date, primary_key=True)
+    plan_id: Mapped[int] = mapped_column(ForeignKey("plans.id"), primary_key=True)
+    portions: Mapped[int] = mapped_column(Integer)
+    reason: Mapped[str] = mapped_column(Text)
+    created_by: Mapped[str] = mapped_column(String)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class ProductionRun(Base):
+    __tablename__ = "production_runs"
+
+    delivery_date: Mapped[date] = mapped_column(Date, primary_key=True)
+    plan_id: Mapped[int] = mapped_column(ForeignKey("plans.id"), primary_key=True)
+    produced: Mapped[int] = mapped_column(Integer)
+    recorded_by: Mapped[str] = mapped_column(String)
+    recorded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
