@@ -220,6 +220,8 @@ def customer_detail(
         "name": customer.name,
         "phone": customer.phone,
         "address": customer.address,
+        "zone_id": customer.zone_id,
+        "slot_id": customer.slot_id,
         "opted_out_reminders": customer.opted_out_reminders,
         "balance": ledger.customer_balance(session, customer),
         "ledger": [

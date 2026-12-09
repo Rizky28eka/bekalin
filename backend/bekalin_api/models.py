@@ -31,6 +31,8 @@ class Customer(Base):
     name: Mapped[str] = mapped_column(String)
     address: Mapped[str | None] = mapped_column(Text)
     opted_out_reminders: Mapped[bool] = mapped_column(Boolean, default=False)
+    zone_id: Mapped[int | None] = mapped_column(ForeignKey("delivery_zones.id"))
+    slot_id: Mapped[int | None] = mapped_column(ForeignKey("delivery_slots.id"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
@@ -248,3 +250,33 @@ class Payment(Base):
     paid_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     ledger_txn_id: Mapped[int | None] = mapped_column(ForeignKey("ledger_transactions.id"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+DELIVERY_STATUSES = ("delivered", "neighbour", "failed")
+
+
+class DeliveryZone(Base):
+    __tablename__ = "delivery_zones"
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    name: Mapped[str] = mapped_column(String, unique=True)
+    active: Mapped[bool] = mapped_column(Boolean, default=True)
+
+
+class DeliverySlot(Base):
+    __tablename__ = "delivery_slots"
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    label: Mapped[str] = mapped_column(String, unique=True)
+    sort_order: Mapped[int] = mapped_column(SmallInteger, default=0)
+    active: Mapped[bool] = mapped_column(Boolean, default=True)
+
+
+class Delivery(Base):
+    __tablename__ = "deliveries"
+
+    order_id: Mapped[int] = mapped_column(ForeignKey("orders.id"), primary_key=True)
+    status: Mapped[str] = mapped_column(String)
+    reason: Mapped[str | None] = mapped_column(Text)
+    recorded_by: Mapped[str] = mapped_column(String)
+    recorded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

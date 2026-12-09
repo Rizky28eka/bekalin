@@ -46,6 +46,9 @@ class Settings(BaseSettings):
     payment_min: int = 10_000
     payment_max: int = 5_000_000
 
+    # Aturan pengiriman gagal: refund = pesanan dibatalkan dan dikembalikan penuh; charge = tetap ditagih.
+    failed_delivery_rule: str = "refund"
+
     # Pengingat: mulai sekian jam sebelum batas jam; saldo rendah dihitung untuk sekian hari ke depan.
     reminder_lead_hours: int = 2
     low_balance_days: int = 3
