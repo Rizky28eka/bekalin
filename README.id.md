@@ -184,7 +184,7 @@ Nama usaha, logo, dan warna aksen; paket, menu, harga, dan daftar alergen; jam b
 
 ## Status
 
-Fase 1 sampai 3 (inti, langganan dan jeda, produksi dan peramalan) sudah dikerjakan beserta panel admin, dicakup 329 tes backend, 79 tes unit panel, dan 9 tes browser:
+Fase 1 sampai 3 (inti, langganan dan jeda, produksi dan peramalan) sudah dikerjakan beserta panel admin, dicakup 329 tes backend, 94 tes unit panel, dan 11 tes browser:
 
 **Backend**
 - Skema PostgreSQL dengan migrasi Alembic; buku besar hanya bisa ditambah dan diseimbangkan saat commit oleh trigger database, bukan hanya oleh kode aplikasi.
@@ -257,6 +257,8 @@ Fase 1 sampai 3 (inti, langganan dan jeda, produksi dan peramalan) sudah dikerja
 - Diskon dikunci per masa: pesanan untuk masa itu memakai harga diskon (dibulatkan ke bawah ke rupiah penuh), dan pesanan yang sudah dibuat tidak berubah saat pemilik mengubah diskon. Saat masa habis dan perpanjangan otomatis menyala, masa berikutnya mulai keesokan harinya dan membaca diskon paket saat itu; bila perpanjangan mati, pesanan berhenti di akhir masa dan langganan berakhir.
 - Ganti paket memakai diskon paket baru mulai batas jam berikutnya. Prorata tetap tidak diperlukan karena pembayaran per hari terkirim dari saldo prabayar.
 - Pesan konfirmasi menampilkan harga diskon, akhir masa, dan cara berhenti. Panel menampilkan masa, diskon, dan status perpanjangan, dan admin bisa mematikan perpanjangan otomatis.
+
+**Tema:** panel, halaman masuk, dan landing masing-masing punya palet terang dan gelap. Secara bawaan mengikuti pengaturan perangkat; sebuah tombol berganti Otomatis, Terang, dan Gelap, dan pilihannya diingat di perangkat itu serta dipakai bersama oleh landing dan panel.
 
 **Panel admin** (`admin/`, Vue 3)
 - Dasbor (porsi besok dan grafik 7 hari, jumlah pelanggan, total saldo, batas jam berikutnya, percakapan yang menunggu manusia, langganan aktif dan dijeda), pelanggan dengan pencarian dan halaman detail (saldo, buku besar, pesanan), formulir top-up dengan langkah konfirmasi dan kunci idempotensi yang aman diulang, pesanan per hari dan status dengan penjalanan batas jam yang dikonfirmasi, percakapan yang diserahkan, langganan (jeda, lanjut, berhenti, dan ubah, dengan konfirmasi), hari libur dapur (pemilik menutup dan membuka, admin melihat), paket (pemilik mengubah, admin hanya melihat), produksi (perkiraan, koreksi pemilik, juru masak mencatat hasil, daftar belanja), bahan dan resep, voucher dan referral, rute kirim dan zona, laporan, pengguna (khusus pemilik), dan log audit khusus pemilik.

@@ -8,7 +8,9 @@
   <meta name="robots" content="index, follow, max-image-preview:large" />
   <link rel="canonical" href="https://bekalin.hellobolo.id/" />
   <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-  <meta name="theme-color" content="#06100e" />
+  <meta name="theme-color" content="#06100e" media="(prefers-color-scheme: dark)" />
+  <meta name="theme-color" content="#f5fbf9" media="(prefers-color-scheme: light)" />
+  <meta name="color-scheme" content="light dark" />
 
   <meta property="og:type" content="website" />
   <meta property="og:locale" content="id_ID" />
@@ -25,6 +27,7 @@
   <meta name="twitter:description" content="Pesanan, saldo, dan langganan lewat WhatsApp; porsi, belanja, dan rute kirim dihitung otomatis." />
   <meta name="twitter:image" content="https://bekalin.hellobolo.id/og.png" />
 
+  <script src="/theme.js"></script>
   <link rel="stylesheet" href="/style.css" />
 
   <script type="application/ld+json">
@@ -94,6 +97,7 @@
       <a class="nl" href="#faq">Tanya jawab</a>
     </nav>
     <div class="top-cta">
+      <button type="button" class="theme" id="theme-btn" aria-label="Ganti tema">Tema: Otomatis</button>
       <a class="plain" href="/panel/" rel="nofollow">Masuk</a>
       <a class="pill ghost" href="https://hellobolo.id/">Hubungi Bolo</a>
       <a class="pill glow" href="#fitur">Lihat fitur</a>

@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { RouterLink, RouterView, useRouter } from 'vue-router'
 import { isCook, isCourier, logout, session } from '../session'
 import AppIcon from './AppIcon.vue'
+import ThemeToggle from './ThemeToggle.vue'
 
 const router = useRouter()
 const isOwner = computed(() => session.user?.role === 'owner')
@@ -52,6 +53,7 @@ async function signOut() {
         <RouterLink v-if="isOwner" :to="{ name: 'audit' }"><AppIcon name="list" /> Log audit</RouterLink>
       </nav>
       <div class="sidebar-foot">
+        <ThemeToggle />
         <p class="who">{{ session.user?.username }} <span class="role">{{ roleLabel }}</span></p>
         <button type="button" class="signout" @click="signOut"><AppIcon name="out" /> Keluar</button>
       </div>

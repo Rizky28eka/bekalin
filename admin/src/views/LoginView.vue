@@ -2,6 +2,7 @@
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ApiError } from '../api'
+import ThemeToggle from '../components/ThemeToggle.vue'
 import { login } from '../session'
 
 const router = useRouter()
@@ -43,7 +44,10 @@ onBeforeUnmount(() => window.clearInterval(timer))
 <template>
   <div class="auth">
     <section class="auth-form" aria-labelledby="auth-title">
-      <a class="auth-brand" href="/" aria-label="Bekalin, ke beranda"><span class="auth-mark" aria-hidden="true">B</span> Bekalin</a>
+      <div class="auth-top">
+        <a class="auth-brand" href="/" aria-label="Bekalin, ke beranda"><span class="auth-mark" aria-hidden="true">B</span> Bekalin</a>
+        <ThemeToggle />
+      </div>
 
       <form class="auth-box" @submit.prevent="submit">
         <h1 id="auth-title">Selamat datang di Bekalin</h1>

@@ -184,7 +184,7 @@ Business name, logo and accent colour; plans, menus, prices and allergen lists; 
 
 ## Status
 
-Phases 1 to 3 (core, subscriptions and pause, production and forecasting) are implemented, with the admin panel, and covered by 329 backend tests, 79 panel unit tests and 9 browser tests:
+Phases 1 to 3 (core, subscriptions and pause, production and forecasting) are implemented, with the admin panel, and covered by 329 backend tests, 94 panel unit tests and 11 browser tests:
 
 **Backend**
 - PostgreSQL schema with Alembic migrations; the ledger is append-only and balanced at commit by database triggers, not only by application code.
@@ -257,6 +257,8 @@ Phases 1 to 3 (core, subscriptions and pause, production and forecasting) are im
 - The discount is locked per term: orders created for that term use the discounted price, rounded down to whole rupiah, and already-created orders never change when the owner edits the discount. When a term ends and auto-renew is on, the next term starts the day after and reads the plan's current discount; with auto-renew off, orders stop at the term end and the subscription ends.
 - A plan change applies the new plan's discount from the next cut-off. Pro-rata is still unnecessary because payment is per delivered day from the prepaid balance.
 - The confirmation message shows the discounted price, the term end and how to stop. The panel shows the term, the discount and the renewal state, and lets the admin switch auto-renew off.
+
+**Themes:** the panel, sign-in page and landing page each have a light and a dark palette. By default they follow the device setting; a button cycles Automatic, Light and Dark, and the choice is remembered on that device and shared between the landing page and the panel.
 
 **Admin panel** (`admin/`, Vue 3)
 - Dashboard (tomorrow's portions and a 7-day chart, customer count, total balances, next cut-off, conversations waiting for a human, active and paused subscriptions), customers with search and a detail page (balance, ledger, orders), a top-up form with a confirmation step and a retry-safe idempotency key, orders by day and status with a confirmed cut-off run, handed-over conversations, subscriptions (pause, resume, stop and edit, with confirmation), kitchen closures (owner closes and reopens, admin reads), plans (owner edits, admin reads), production (forecast, owner overrides, the cook records output, shopping list), ingredients and recipes, vouchers and referrals, delivery route and zones, reports, users (owner only), and an owner-only audit log.
