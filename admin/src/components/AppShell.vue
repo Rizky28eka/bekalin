@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { RouterLink, RouterView, useRouter } from 'vue-router'
-import { isCook, logout, session } from '../session'
+import { isCook, isCourier, logout, session } from '../session'
 import AppIcon from './AppIcon.vue'
 
 const router = useRouter()
 const isOwner = computed(() => session.user?.role === 'owner')
 const cook = computed(isCook)
-const ROLE_LABEL: Record<string, string> = { owner: 'Pemilik', admin: 'Admin', cook: 'Juru masak' }
+const courier = computed(isCourier)
+const ROLE_LABEL: Record<string, string> = { owner: 'Pemilik', admin: 'Admin', cook: 'Juru masak', courier: 'Kurir' }
 const roleLabel = computed(() => ROLE_LABEL[session.user?.role ?? ''] ?? '')
 
 async function signOut() {
@@ -21,22 +22,29 @@ async function signOut() {
     <aside class="sidebar" aria-label="Menu utama">
       <div class="brand">Bekalin</div>
       <nav>
-        <p class="nav-group">Menu</p>
-        <template v-if="!cook">
+        <template v-if="!cook && !courier">
+          <p class="nav-group">Menu</p>
           <RouterLink :to="{ name: 'dashboard' }"><AppIcon name="home" /> Dasbor</RouterLink>
           <RouterLink :to="{ name: 'customers' }"><AppIcon name="users" /> Pelanggan</RouterLink>
           <RouterLink :to="{ name: 'orders' }"><AppIcon name="bag" /> Pesanan</RouterLink>
           <RouterLink :to="{ name: 'subscriptions' }"><AppIcon name="repeat" /> Langganan</RouterLink>
           <RouterLink :to="{ name: 'conversations' }"><AppIcon name="chat" /> Percakapan</RouterLink>
         </template>
-        <p class="nav-group">Dapur</p>
-        <RouterLink :to="{ name: 'production' }"><AppIcon name="pot" /> Produksi</RouterLink>
-        <RouterLink :to="{ name: 'ingredients' }"><AppIcon name="box" /> Bahan dan resep</RouterLink>
+        <template v-if="!courier">
+          <p class="nav-group">Dapur</p>
+          <RouterLink :to="{ name: 'production' }"><AppIcon name="pot" /> Produksi</RouterLink>
+          <RouterLink :to="{ name: 'ingredients' }"><AppIcon name="box" /> Bahan dan resep</RouterLink>
+        </template>
         <template v-if="!cook">
+          <p class="nav-group">Pengiriman</p>
+          <RouterLink :to="{ name: 'route' }"><AppIcon name="truck" /> Rute kirim</RouterLink>
+        </template>
+        <template v-if="!cook && !courier">
           <p class="nav-group">Usaha</p>
           <RouterLink :to="{ name: 'reports' }"><AppIcon name="chart" /> Laporan</RouterLink>
           <RouterLink :to="{ name: 'payments' }"><AppIcon name="wallet" /> Pembayaran</RouterLink>
           <RouterLink :to="{ name: 'plans' }"><AppIcon name="tag" /> Paket</RouterLink>
+          <RouterLink :to="{ name: 'zones' }"><AppIcon name="pin" /> Zona dan jadwal</RouterLink>
           <RouterLink :to="{ name: 'closures' }"><AppIcon name="calendar" /> Hari libur dapur</RouterLink>
         </template>
         <RouterLink v-if="isOwner" :to="{ name: 'users' }"><AppIcon name="key" /> Pengguna</RouterLink>

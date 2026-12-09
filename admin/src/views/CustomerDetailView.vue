@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import { ApiError, api } from '../api'
 import ConfirmDialog from '../components/ConfirmDialog.vue'
@@ -9,13 +9,30 @@ import { useLoad } from '../useLoad'
 const props = defineProps<{ id: string }>()
 
 interface Detail {
-  id: number; name: string; phone: string; address: string | null; balance: number; opted_out_reminders: boolean
+  id: number; name: string; phone: string; address: string | null; zone_id: number | null; slot_id: number | null; balance: number; opted_out_reminders: boolean
   ledger: { amount: number; kind: string; reason: string | null; created_at: string }[]
   orders: { id: number; delivery_date: string; plan: string; quantity: number; total: number; status: string }[]
   subscriptions: { id: number; plan: string; quantity: number; weekdays_label: string; status: string }[]
 }
 
 const { data, loading, error, reload } = useLoad(() => api.get<Detail>(`/customers/${props.id}`))
+
+interface Option { id: number; name?: string; label?: string; active: boolean }
+const zones = useLoad(() => api.get<Option[]>('/zones'))
+const slots = useLoad(() => api.get<Option[]>('/slots'))
+const place = ref({ zone_id: null as number | null, slot_id: null as number | null, address: '' })
+const placeMsg = ref('')
+watch(data, (d) => { if (d) place.value = { zone_id: d.zone_id, slot_id: d.slot_id, address: d.address ?? '' } }, { immediate: true })
+async function savePlacement() {
+  placeMsg.value = ''
+  try {
+    await api.patch(`/customers/${props.id}/delivery`, place.value)
+    placeMsg.value = 'Penempatan pengiriman disimpan.'
+    await reload()
+  } catch (e) {
+    placeMsg.value = e instanceof ApiError ? e.message : 'Gagal menyimpan.'
+  }
+}
 
 const amount = ref<number | null>(null)
 const reason = ref('')
@@ -97,6 +114,17 @@ async function submit() {
         </table>
       </section>
     </div>
+
+    <section class="card">
+      <h2>Pengiriman</h2>
+      <form class="inline-form" @submit.prevent="savePlacement">
+        <div><label for="pzone">Zona</label><select id="pzone" v-model="place.zone_id"><option :value="null">Belum diatur</option><option v-for="z in zones.data.value ?? []" :key="z.id" :value="z.id">{{ z.name }}</option></select></div>
+        <div><label for="pslot">Jadwal</label><select id="pslot" v-model="place.slot_id"><option :value="null">Belum diatur</option><option v-for="s in slots.data.value ?? []" :key="s.id" :value="s.id">{{ s.label }}</option></select></div>
+        <div><label for="paddr">Alamat</label><input id="paddr" v-model="place.address" maxlength="300" /></div>
+        <button class="btn" type="submit">Simpan</button>
+      </form>
+      <p v-if="placeMsg" class="ok" role="status">{{ placeMsg }}</p>
+    </section>
 
     <section v-if="data.subscriptions.length" class="card">
       <h2>Langganan</h2>

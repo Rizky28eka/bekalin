@@ -44,9 +44,19 @@ describe('penjaga rute', () => {
     mockFetch({ 'GET /auth/me': user('cook') })
     expect(await go('/bahan')).toBe('ingredients')
   })
-  it('kurir belum punya halaman dan tidak bisa membuka halaman dapur', async () => {
+  it('kurir hanya boleh membuka rute dan dialihkan dari halaman lain', async () => {
     mockFetch({ 'GET /auth/me': user('courier') })
-    expect(await go('/produksi')).toBe('no-access')
+    expect(await go('/rute')).toBe('route')
+    expect(await go('/produksi')).toBe('route')
+    expect(await go('/pelanggan')).toBe('route')
+  })
+  it('juru masak tidak bisa membuka rute', async () => {
+    mockFetch({ 'GET /auth/me': user('cook') })
+    expect(await go('/rute')).toBe('production')
+  })
+  it('peran tak dikenal masuk ke halaman tanpa akses', async () => {
+    mockFetch({ 'GET /auth/me': user('tamu') })
+    expect(await go('/rute')).toBe('no-access')
   })
   it('admin boleh membuka halaman produksi', async () => {
     mockFetch({ 'GET /auth/me': user('admin') })

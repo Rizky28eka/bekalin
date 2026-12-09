@@ -45,3 +45,17 @@ it('juru masak hanya melihat menu dapur', async () => {
   expect(menu).not.toContain('Pelanggan')
   expect(menu).not.toContain('Paket')
 })
+
+it('kurir hanya melihat menu rute', async () => {
+  mockFetch({ 'GET /route': { body: { date: '2026-01-01', groups: [], total: 0, done: 0, failed: 0 } } })
+  session.user = { id: 1, username: 'kurir', role: 'courier' }
+  session.ready = true
+  const router = makeRouter(createMemoryHistory())
+  await router.push('/rute')
+  const wrapper = mount(App, { global: { plugins: [router] } })
+  await router.isReady()
+  await flush()
+  const menu = wrapper.find('nav').text()
+  expect(menu).toContain('Rute kirim')
+  for (const hidden of ['Pelanggan', 'Produksi', 'Laporan', 'Pembayaran', 'Pengguna']) expect(menu).not.toContain(hidden)
+})
