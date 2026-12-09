@@ -184,7 +184,16 @@ Business name, logo and accent colour; plans, menus, prices and allergen lists; 
 
 ## Status
 
-The project skeleton is installed: a FastAPI backend (`backend/`) and a Vue 3 admin panel (`admin/`) with passing starter tests, linting, a production build and CI. Features are not implemented yet. The WhatsApp Cloud API, Redis and Dramatiq are not wired in, and nothing has been tested against a real WhatsApp number.
+Phase 1 core is implemented in the backend and covered by 63 tests (ledger, orders and cut-off, conversation, API):
+
+- PostgreSQL schema with Alembic migrations; the ledger is append-only and balanced at commit by database triggers, not only by application code.
+- Double-entry balance ledger with idempotent top-up, charge and refund, and a property test that replays any sequence of operations to the same balances.
+- Orders with the cut-off rule: price locked at order time, one active order per customer, plan and day, charging at the cut-off, and unpaid orders released instead of produced.
+- A guided conversation engine (register, order, skip, balance, history, human handover, reminder opt-out) with a confirmation before anything that changes an order.
+- A WhatsApp Cloud API adapter (webhook handshake, signature check, redelivery de-duplication, send) that is off by default, and a development simulator.
+- Admin endpoints for top-ups, running the cut-off and closing a handover, protected by an interim admin key and written to an audit log.
+
+Not done yet: admin panel screens (`admin/` is still the skeleton), payment-provider adapter, subscriptions, pause and resume, production forecasting, vouchers, Redis and Dramatiq jobs (the cut-off is triggered by an admin call for now), and any test against a real WhatsApp number.
 
 ## Getting started
 
@@ -192,7 +201,8 @@ The project skeleton is installed: a FastAPI backend (`backend/`) and a Vue 3 ad
 
 - Python 3.12+ and [uv](https://docs.astral.sh/uv/)
 - Node.js 24+ and npm
-- PostgreSQL and Redis are not needed yet; the skeleton has no database or queue code
+- PostgreSQL 16+ (`backend/scripts/dev-db.sh` runs a private local cluster on port 54329; it does not touch another PostgreSQL on your machine)
+- Redis is not needed yet
 
 ### 1. Backend (API)
 
@@ -200,9 +210,30 @@ The project skeleton is installed: a FastAPI backend (`backend/`) and a Vue 3 ad
 cd backend
 uv venv .venv
 VIRTUAL_ENV=.venv uv sync --active
-cp .env.example .env
-.venv/bin/uvicorn bekalin_api.main:app --reload     # http://127.0.0.1:8000  (health check: /health)
+scripts/dev-db.sh start                       # local PostgreSQL, data in .dev-db/ (git-ignored)
+cp .env.example .env                          # then set ADMIN_API_KEY to a long random value
+.venv/bin/python -m alembic upgrade head
+.venv/bin/python -m bekalin_api.seed          # two sample plans, development only
+.venv/bin/uvicorn bekalin_api.main:app --reload   # http://127.0.0.1:8000  (health: /health)
 ```
+
+Talk to the bot without WhatsApp through the simulator (development only):
+
+```bash
+curl -s -X POST localhost:8000/dev/simulate -H 'content-type: application/json' \
+  -d '{"phone":"6281234500001","text":"halo"}'
+```
+
+Credit a customer's balance as an admin (idempotent per `idempotency_key`):
+
+```bash
+curl -s -X POST localhost:8000/admin/topups -H "X-Admin-Key: $ADMIN_API_KEY" -H 'content-type: application/json' \
+  -d '{"phone":"6281234500001","amount":50000,"idempotency_key":"transfer-0001","reason":"bank transfer"}'
+```
+
+Other admin calls: `POST /admin/cutoff/{YYYY-MM-DD}` charges that day's orders once the cut-off has passed, and `POST /admin/conversations/{phone}/close-handover` gives a conversation back to the bot.
+
+To use the real WhatsApp Cloud API, set `WHATSAPP_ENABLED=true` and the `WHATSAPP_*` values in `.env` and point the Meta webhook at `/webhooks/whatsapp`. This has not been tested against a real number.
 
 ### 2. Admin panel
 
@@ -217,13 +248,15 @@ Set `API_PROXY_TARGET` to point the dev proxy at another API address.
 ### Tests
 
 ```bash
-cd backend && .venv/bin/ruff check . && .venv/bin/pytest
+cd backend && scripts/dev-db.sh start && .venv/bin/ruff check . && .venv/bin/pytest
 cd admin && npm test && npm run build
 ```
 
+The backend tests recreate the schema in the `bekalin_test` database (set `TEST_DATABASE_URL` to use another one).
+
 ### Deployment
 
-Build the panel with `npm run build` and serve `admin/dist` as static files; run the API behind a reverse proxy with PostgreSQL and Redis. Containerisation is done by hand on the VPS and is not part of this repository.
+Build the panel with `npm run build` and serve `admin/dist` as static files; run the API behind a reverse proxy with PostgreSQL and, later, Redis. Containerisation is done by hand on the VPS and is not part of this repository.
 
 ## Author
 

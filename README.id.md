@@ -184,15 +184,25 @@ Nama usaha, logo, dan warna aksen; paket, menu, harga, dan daftar alergen; jam b
 
 ## Status
 
-Kerangka proyek terpasang: backend FastAPI (`backend/`) dan panel admin Vue 3 (`admin/`) dengan tes awal yang lulus, linting, build produksi, dan CI. Fitur belum diimplementasikan. WhatsApp Cloud API, Redis, dan Dramatiq belum dipasang, dan belum ada yang diuji dengan nomor WhatsApp nyata.
+Inti Fase 1 sudah dikerjakan di backend dan dicakup 63 tes (buku besar, pesanan dan batas jam, percakapan, API):
+
+- Skema PostgreSQL dengan migrasi Alembic; buku besar hanya bisa ditambah dan diseimbangkan saat commit oleh trigger database, bukan hanya oleh kode aplikasi.
+- Buku besar saldo double-entry dengan top-up, penagihan, dan refund yang idempoten, plus tes properti yang memutar ulang urutan operasi apa pun ke saldo yang sama.
+- Pesanan dengan aturan batas jam: harga dikunci saat memesan, satu pesanan aktif per pelanggan, paket, dan hari, penagihan saat batas jam, dan pesanan yang belum terbayar dilepas, bukan diproduksi.
+- Mesin percakapan terpandu (daftar, pesan, lewati, saldo, riwayat, serah ke admin, berhenti pengingat) dengan konfirmasi sebelum apa pun yang mengubah pesanan.
+- Adaptor WhatsApp Cloud API (jabat tangan webhook, cek tanda tangan, de-duplikasi kiriman ulang, kirim) yang mati secara bawaan, dan simulator untuk pengembangan.
+- Endpoint admin untuk top-up, menjalankan batas jam, dan menutup serah-terima, dilindungi kunci admin sementara dan dicatat di log audit.
+
+Belum ada: layar panel admin (`admin/` masih kerangka), adaptor penyedia pembayaran, langganan, jeda dan lanjut, peramalan produksi, voucher, tugas Redis dan Dramatiq (batas jam sementara dipicu lewat panggilan admin), dan pengujian dengan nomor WhatsApp sungguhan.
 
 ## Memulai
 
 ### Prasyarat
 
-- Python 3.12+ dan [uv](https://docs.astral.sh/uv/)
-- Node.js 24+ dan npm
-- PostgreSQL dan Redis belum diperlukan; kerangka belum memuat kode database atau antrean
+- Python 3.12+ and [uv](https://docs.astral.sh/uv/)
+- Node.js 24+ and npm
+- PostgreSQL 16+ (`backend/scripts/dev-db.sh` menjalankan klaster lokal pribadi di port 54329 dan tidak menyentuh PostgreSQL lain di mesin Anda)
+- Redis belum diperlukan
 
 ### 1. Backend (API)
 
@@ -200,9 +210,30 @@ Kerangka proyek terpasang: backend FastAPI (`backend/`) dan panel admin Vue 3 (`
 cd backend
 uv venv .venv
 VIRTUAL_ENV=.venv uv sync --active
-cp .env.example .env
-.venv/bin/uvicorn bekalin_api.main:app --reload     # http://127.0.0.1:8000  (cek kesehatan: /health)
+scripts/dev-db.sh start                       # PostgreSQL lokal, data di .dev-db/ (di-gitignore)
+cp .env.example .env                          # lalu isi ADMIN_API_KEY dengan nilai acak panjang
+.venv/bin/python -m alembic upgrade head
+.venv/bin/python -m bekalin_api.seed          # dua paket contoh, hanya pengembangan
+.venv/bin/uvicorn bekalin_api.main:app --reload   # http://127.0.0.1:8000  (kesehatan: /health)
 ```
+
+Berbicara dengan bot tanpa WhatsApp lewat simulator (hanya pengembangan):
+
+```bash
+curl -s -X POST localhost:8000/dev/simulate -H 'content-type: application/json' \
+  -d '{"phone":"6281234500001","text":"halo"}'
+```
+
+Tambah saldo pelanggan sebagai admin (idempoten per `idempotency_key`):
+
+```bash
+curl -s -X POST localhost:8000/admin/topups -H "X-Admin-Key: $ADMIN_API_KEY" -H 'content-type: application/json' \
+  -d '{"phone":"6281234500001","amount":50000,"idempotency_key":"transfer-0001","reason":"transfer bank"}'
+```
+
+Panggilan admin lain: `POST /admin/cutoff/{YYYY-MM-DD}` menagih pesanan hari itu setelah batas jam lewat, dan `POST /admin/conversations/{phone}/close-handover` mengembalikan percakapan ke bot.
+
+Untuk memakai WhatsApp Cloud API sungguhan, isi `WHATSAPP_ENABLED=true` dan nilai `WHATSAPP_*` di `.env`, lalu arahkan webhook Meta ke `/webhooks/whatsapp`. Ini belum diuji dengan nomor sungguhan.
 
 ### 2. Panel admin
 
@@ -217,13 +248,15 @@ Isi `API_PROXY_TARGET` untuk mengarahkan proxy pengembangan ke alamat API lain.
 ### Tes
 
 ```bash
-cd backend && .venv/bin/ruff check . && .venv/bin/pytest
+cd backend && scripts/dev-db.sh start && .venv/bin/ruff check . && .venv/bin/pytest
 cd admin && npm test && npm run build
 ```
 
+Tes backend membuat ulang skema di database `bekalin_test` (isi `TEST_DATABASE_URL` untuk memakai yang lain).
+
 ### Penerapan
 
-Bangun panel dengan `npm run build` dan sajikan `admin/dist` sebagai berkas statis; jalankan API di belakang reverse proxy dengan PostgreSQL dan Redis. Kontainerisasi dibuat manual di VPS dan bukan bagian repositori ini.
+Bangun panel dengan `npm run build` dan sajikan `admin/dist` sebagai berkas statis; jalankan API di belakang reverse proxy dengan PostgreSQL dan, nanti, Redis. Kontainerisasi dibuat manual di VPS dan bukan bagian repositori ini.
 
 ## Penulis
 
