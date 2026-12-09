@@ -6,7 +6,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from bekalin_api import auth, closures, conversation, ledger, orders, subscriptions
+from bekalin_api import auth, closures, conversation, cutoff, ledger, orders, subscriptions
 from bekalin_api.channels import Channel, get_channel
 from bekalin_api.config import Settings, get_settings
 from bekalin_api.db import get_session
@@ -327,16 +327,7 @@ def run_cutoff(
         results = orders.close_cutoff(session, delivery_date)
     except orders.CutoffNotReached as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
-    day = conversation.fmt_date(delivery_date)
-    for r in results:
-        customer = session.get(Customer, r.customer_id)
-        if r.outcome == "confirmed":
-            if customer.opted_out_reminders:
-                continue
-            text = f"Pesanan {day} terkonfirmasi dan ditagih dari saldo."
-        else:
-            text = f"Pesanan {day} dilepas karena saldo kurang. Isi saldo lalu pesan lagi bila masih ingin."
-        channel.send_text(customer.phone, text)
+    cutoff.notify(session, channel, delivery_date, results)
     audit(session, user.username, "cutoff", date=delivery_date.isoformat(), count=len(results))
     return {"results": [{"order_id": r.order_id, "outcome": r.outcome} for r in results]}
 

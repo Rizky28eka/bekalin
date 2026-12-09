@@ -18,7 +18,7 @@ class Settings(BaseSettings):
 
     # Pembuat pesanan langganan berkala di dalam proses API (idempoten, aman bila ada beberapa proses).
     scheduler_enabled: bool = True
-    scheduler_interval_seconds: int = 900
+    scheduler_interval_seconds: int = 60
     generation_horizon_days: int = 7
 
     # Sesi panel admin: cookie bertanda tangan. Wajib diisi (acak, panjang) di luar development.
