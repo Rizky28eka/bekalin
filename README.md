@@ -184,7 +184,7 @@ Business name, logo and accent colour; plans, menus, prices and allergen lists; 
 
 ## Status
 
-Phases 1 to 3 (core, subscriptions and pause, production and forecasting) are implemented, with the admin panel, and covered by 201 backend tests and 50 panel tests:
+Phases 1 to 3 (core, subscriptions and pause, production and forecasting) are implemented, with the admin panel, and covered by 211 backend tests and 50 panel tests:
 
 **Backend**
 - PostgreSQL schema with Alembic migrations; the ledger is append-only and balanced at commit by database triggers, not only by application code.
@@ -208,6 +208,11 @@ Phases 1 to 3 (core, subscriptions and pause, production and forecasting) are im
 - The production sheet for a day: forecast, target and what was actually cooked, the ingredient needs (waste included) against stock, and a shopping list grouped by supplier that can be copied as text. Recording what was cooked deducts stock; if stock is short it is clamped to zero and the missing amounts are reported and audited. Re-recording only adjusts the difference.
 - Stock counts by the owner or the cook always carry a reason and are audited.
 
+**Reminders and the 24-hour window** (Phase 4)
+- Starting `REMINDER_LEAD_HOURS` (default 2) before tomorrow's cut-off, the scheduler sends one reminder per customer per day: **urgent** when the balance does not cover tomorrow's order ("top up before 18.00 or it is released"), or **low** when tomorrow is covered but the balance runs out within the next `LOW_BALANCE_DAYS` (default 3) days. Customers who opted out of reminders get none, and a send record prevents duplicates across processes and restarts; a failed send is retried on the next round.
+- Every customer message (reminders and cut-off results) goes through one place that follows the WhatsApp rule: free text inside 24 hours of the customer's last message, otherwise a single approved template (`WHATSAPP_TEMPLATE_NAME`, one body variable) carrying the same text.
+- The template has to be created and approved in Meta Business Manager before real use; this was only tested against a mocked Graph API.
+
 **Admin panel** (`admin/`, Vue 3)
 - Dashboard (tomorrow's portions and a 7-day chart, customer count, total balances, next cut-off, conversations waiting for a human, active and paused subscriptions), customers with search and a detail page (balance, ledger, orders), a top-up form with a confirmation step and a retry-safe idempotency key, orders by day and status with a confirmed cut-off run, handed-over conversations, subscriptions (pause, resume, stop and edit, with confirmation), kitchen closures (owner closes and reopens, admin reads), plans (owner edits, admin reads), production (forecast, owner overrides, the cook records output, shopping list), ingredients and recipes, and an owner-only audit log.
 - Light and dark themes, keyboard-focus styles, and a layout that works on a phone.
@@ -215,7 +220,7 @@ Phases 1 to 3 (core, subscriptions and pause, production and forecasting) are im
 
 **Roles in the panel:** owner (everything) and admin (customers, top-ups up to `ADMIN_TOPUP_LIMIT`, orders, cut-off, conversations; read-only plans, recipes and the 7-day forecast; no audit log). The cook sees only the production sheet and ingredients, records output and stock, and gets no customer, balance or revenue data (enforced by the API, and the panel menu shows only the kitchen pages). The courier role can sign in but has no pages yet.
 
-Not done yet: payment-provider adapter, a distinction between weekly and monthly plans (a subscription is a weekday pattern for now), allergy matching and minimum-order rules, reminder and low-balance template messages and the 24-hour WhatsApp window, allergy flags and variants on the production sheet, forecast accuracy and waste reports, courier routes, vouchers, user management screens (users are created from the command line), Redis and Dramatiq (the scheduler runs in the API process), and any test against a real WhatsApp number. The panel was checked by hand in a browser against the local API; there are no automated browser tests yet.
+Not done yet: payment-provider adapter, a distinction between weekly and monthly plans (a subscription is a weekday pattern for now), allergy matching and minimum-order rules, delivery-notice messages, allergy flags and variants on the production sheet, forecast accuracy and waste reports, courier routes, vouchers, user management screens (users are created from the command line), Redis and Dramatiq (the scheduler runs in the API process), and any test against a real WhatsApp number. The panel was checked by hand in a browser against the local API; there are no automated browser tests yet.
 
 ## Getting started
 
