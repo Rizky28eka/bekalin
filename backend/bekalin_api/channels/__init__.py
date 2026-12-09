@@ -17,5 +17,10 @@ def get_channel() -> Channel:
 
     s = get_settings()
     if s.whatsapp_enabled:
-        return WhatsAppCloudChannel(token=s.whatsapp_token, phone_number_id=s.whatsapp_phone_number_id)
+        return WhatsAppCloudChannel(
+            token=s.whatsapp_token,
+            phone_number_id=s.whatsapp_phone_number_id,
+            template_name=s.whatsapp_template_name,
+            template_language=s.whatsapp_template_language,
+        )
     return _simulator

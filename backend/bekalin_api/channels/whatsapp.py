@@ -30,7 +30,16 @@ def parse_webhook(payload: dict) -> list[InboundText]:
 
 
 class WhatsAppCloudChannel:
-    def __init__(self, token: str, phone_number_id: str, client: httpx.Client | None = None) -> None:
+    def __init__(
+        self,
+        token: str,
+        phone_number_id: str,
+        client: httpx.Client | None = None,
+        template_name: str = "bekalin_notifikasi",
+        template_language: str = "id",
+    ) -> None:
+        self._template_name = template_name
+        self._template_language = template_language
         self._token = token
         self._phone_number_id = phone_number_id
         self._client = client or httpx.Client(timeout=10)
@@ -44,6 +53,28 @@ class WhatsAppCloudChannel:
                 "to": phone,
                 "type": "text",
                 "text": {"body": text},
+            },
+        )
+        response.raise_for_status()
+
+    def send_template(self, phone: str, text: str) -> None:
+        """Di luar jendela 24 jam hanya templat yang disetujui yang boleh dikirim.
+
+        Templat berisi satu variabel isi ({{1}}), dan WhatsApp menolak baris baru di dalamnya.
+        """
+        body = " ".join(text.split())
+        response = self._client.post(
+            f"{GRAPH_URL}/{self._phone_number_id}/messages",
+            headers={"Authorization": f"Bearer {self._token}"},
+            json={
+                "messaging_product": "whatsapp",
+                "to": phone,
+                "type": "template",
+                "template": {
+                    "name": self._template_name,
+                    "language": {"code": self._template_language},
+                    "components": [{"type": "body", "parameters": [{"type": "text", "text": body}]}],
+                },
             },
         )
         response.raise_for_status()

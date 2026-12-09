@@ -34,6 +34,13 @@ class Settings(BaseSettings):
     whatsapp_app_secret: str = ""
     whatsapp_token: str = ""
     whatsapp_phone_number_id: str = ""
+    # Templat tunggal berisi satu variabel isi; wajib disetujui Meta untuk pesan di luar jendela 24 jam.
+    whatsapp_template_name: str = "bekalin_notifikasi"
+    whatsapp_template_language: str = "id"
+
+    # Pengingat: mulai sekian jam sebelum batas jam; saldo rendah dihitung untuk sekian hari ke depan.
+    reminder_lead_hours: int = 2
+    low_balance_days: int = 3
 
 
 @lru_cache

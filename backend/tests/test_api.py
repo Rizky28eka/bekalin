@@ -155,3 +155,20 @@ def test_cloud_channel_posts_to_graph_api():
     channel.send_text("6281", "halo")
     assert seen["url"].endswith("/123/messages") and seen["auth"] == "Bearer tok"
     assert seen["json"]["to"] == "6281" and seen["json"]["text"]["body"] == "halo"
+
+
+def test_cloud_channel_sends_a_template_with_a_single_line_body():
+    import httpx
+
+    seen = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen["json"] = json.loads(request.content)
+        return httpx.Response(200, json={})
+
+    channel = WhatsAppCloudChannel("tok", "123", httpx.Client(transport=httpx.MockTransport(handler)))
+    channel.send_template("6281", "baris satu\n\nbaris   dua")
+    body = seen["json"]
+    assert body["type"] == "template" and body["template"]["name"] == "bekalin_notifikasi"
+    assert body["template"]["language"]["code"] == "id"
+    assert body["template"]["components"][0]["parameters"][0]["text"] == "baris satu baris dua"

@@ -218,3 +218,12 @@ class ProductionRun(Base):
     produced: Mapped[int] = mapped_column(Integer)
     recorded_by: Mapped[str] = mapped_column(String)
     recorded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class ReminderSent(Base):
+    __tablename__ = "reminders_sent"
+
+    customer_id: Mapped[int] = mapped_column(ForeignKey("customers.id"), primary_key=True)
+    kind: Mapped[str] = mapped_column(String, primary_key=True)  # urgent | low
+    for_date: Mapped[date] = mapped_column(Date, primary_key=True)
+    sent_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

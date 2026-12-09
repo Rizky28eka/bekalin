@@ -1,7 +1,8 @@
 """Pembuat pesanan langganan berkala di dalam proses API.
 
 Tiap putaran: (1) memastikan pesanan hari-hari ke depan sudah ada agar pelanggan sempat melihat dan
-melewatinya, lalu (2) menagih semua hari yang batas jamnya sudah lewat. Keduanya idempoten dan aman
+melewatinya, (2) menagih semua hari yang batas jamnya sudah lewat, lalu (3) mengirim pengingat saldo
+beberapa jam sebelum batas jam besok. Keduanya idempoten dan aman
 dijalankan beberapa proses sekaligus. Tombol di panel tetap ada sebagai cadangan.
 """
 
@@ -10,7 +11,7 @@ import logging
 
 from sqlalchemy.orm import Session
 
-from bekalin_api import cutoff, subscriptions
+from bekalin_api import cutoff, reminders, subscriptions
 from bekalin_api.channels import get_channel
 from bekalin_api.config import get_settings
 from bekalin_api.db import get_engine
@@ -30,6 +31,11 @@ def charge_once() -> int:
         return sum(cutoff.run_due(session, get_channel()).values())
 
 
+def remind_once() -> int:
+    with Session(get_engine()) as session:
+        return reminders.run_due(session, get_channel())
+
+
 async def run_forever() -> None:
     while True:
         try:
@@ -44,4 +50,10 @@ async def run_forever() -> None:
                 log.info("menagih %s pesanan saat batas jam", charged)
         except Exception:
             log.exception("gagal menagih saat batas jam; dicoba lagi pada putaran berikutnya")
+        try:
+            reminded = await asyncio.to_thread(remind_once)
+            if reminded:
+                log.info("mengirim %s pengingat saldo", reminded)
+        except Exception:
+            log.exception("gagal mengirim pengingat; dicoba lagi pada putaran berikutnya")
         await asyncio.sleep(get_settings().scheduler_interval_seconds)

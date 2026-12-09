@@ -11,7 +11,7 @@ from datetime import date, datetime
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from bekalin_api import conversation, orders
+from bekalin_api import conversation, messaging, orders
 from bekalin_api.channels import Channel
 from bekalin_api.models import AuditLog, Customer, Order
 
@@ -39,7 +39,7 @@ def notify(session: Session, channel: Channel, day: date, results: list[orders.C
         else:
             text = f"Pesanan {label} dilepas karena saldo kurang. Isi saldo lalu pesan lagi bila masih ingin."
         try:
-            channel.send_text(customer.phone, text)
+            messaging.send(session, channel, customer, text)
         except Exception:
             log.exception("gagal mengirim hasil penagihan ke pelanggan %s", customer.id)
 
