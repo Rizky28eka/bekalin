@@ -26,4 +26,9 @@ export function mockFetch(routes: Record<string, Reply>) {
   return { calls, fn }
 }
 
+export const settle = async () => {
+  await flush()
+  await flush()
+}
+
 export const flush = () => new Promise((resolve) => setTimeout(resolve, 0))

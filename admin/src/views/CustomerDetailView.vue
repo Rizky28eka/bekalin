@@ -12,6 +12,7 @@ interface Detail {
   id: number; name: string; phone: string; address: string | null; balance: number; opted_out_reminders: boolean
   ledger: { amount: number; kind: string; reason: string | null; created_at: string }[]
   orders: { id: number; delivery_date: string; plan: string; quantity: number; total: number; status: string }[]
+  subscriptions: { id: number; plan: string; quantity: number; weekdays_label: string; status: string }[]
 }
 
 const { data, loading, error, reload } = useLoad(() => api.get<Detail>(`/customers/${props.id}`))
@@ -96,6 +97,13 @@ async function submit() {
         </table>
       </section>
     </div>
+
+    <section v-if="data.subscriptions.length" class="card">
+      <h2>Langganan</h2>
+      <ul class="plain">
+        <li v-for="s in data.subscriptions" :key="s.id">{{ s.plan }} ×{{ s.quantity }}, {{ s.weekdays_label }} <span class="pill" :class="s.status === 'active' ? 's-confirmed' : 's-placed'">{{ s.status === 'active' ? 'Aktif' : 'Dijeda' }}</span></li>
+      </ul>
+    </section>
 
     <section class="card table-card">
       <h2>Buku besar</h2>

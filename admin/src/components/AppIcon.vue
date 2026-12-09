@@ -6,6 +6,8 @@ const paths: Record<string, string> = {
   chat: 'M4 5h16v11H9l-5 4V5z',
   tag: 'M3 12V4h8l10 10-8 8L3 12zM8 8h.01',
   list: 'M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01',
+  repeat: 'M17 2l4 4-4 4M3 11V9a3 3 0 013-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 01-3 3H3',
+  calendar: 'M4 6h16v14H4V6zM4 10h16M8 3v4M16 3v4',
   out: 'M10 4H5v16h5M15 8l4 4-4 4M9 12h10',
 }
 defineProps<{ name: keyof typeof paths | string }>()

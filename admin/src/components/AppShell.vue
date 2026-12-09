@@ -22,9 +22,11 @@ async function signOut() {
         <RouterLink :to="{ name: 'dashboard' }"><AppIcon name="home" /> Dasbor</RouterLink>
         <RouterLink :to="{ name: 'customers' }"><AppIcon name="users" /> Pelanggan</RouterLink>
         <RouterLink :to="{ name: 'orders' }"><AppIcon name="bag" /> Pesanan</RouterLink>
+        <RouterLink :to="{ name: 'subscriptions' }"><AppIcon name="repeat" /> Langganan</RouterLink>
         <RouterLink :to="{ name: 'conversations' }"><AppIcon name="chat" /> Percakapan</RouterLink>
         <p class="nav-group">Usaha</p>
         <RouterLink :to="{ name: 'plans' }"><AppIcon name="tag" /> Paket</RouterLink>
+        <RouterLink :to="{ name: 'closures' }"><AppIcon name="calendar" /> Hari libur dapur</RouterLink>
         <RouterLink v-if="isOwner" :to="{ name: 'audit' }"><AppIcon name="list" /> Log audit</RouterLink>
       </nav>
       <div class="sidebar-foot">

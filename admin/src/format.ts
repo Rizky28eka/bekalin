@@ -41,3 +41,16 @@ export const MEAL_LABEL: Record<string, string> = {
 }
 
 export const KIND_LABEL: Record<string, string> = { topup: 'Isi saldo', charge: 'Tagihan pesanan', refund: 'Pengembalian' }
+
+export const SUB_STATUS_LABEL: Record<string, string> = { active: 'Aktif', paused: 'Dijeda', stopped: 'Berhenti' }
+
+/** Hari ISO: Senin = 1 ... Minggu = 7. */
+export const WEEKDAYS = [
+  { value: 1, label: 'Sen' },
+  { value: 2, label: 'Sel' },
+  { value: 3, label: 'Rab' },
+  { value: 4, label: 'Kam' },
+  { value: 5, label: 'Jum' },
+  { value: 6, label: 'Sab' },
+  { value: 7, label: 'Min' },
+]

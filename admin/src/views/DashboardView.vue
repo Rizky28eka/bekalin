@@ -14,6 +14,8 @@ interface Dashboard {
   revenue_total: number
   orders_tomorrow: { date: string; placed: number; confirmed: number; released: number; skipped: number; portions: number }
   handed_over: number
+  subscriptions_active: number
+  subscriptions_paused: number
   next_cutoff: string
   next_cutoff_delivery_date: string
   portions_next_7_days: { date: string; portions: number }[]
@@ -38,7 +40,7 @@ const bars = computed(() => (data.value?.portions_next_7_days ?? []).map((p) => 
       <KpiCard tone="teal" label="Porsi besok" :value="String(data.orders_tomorrow.portions)" :hint="dateID(data.orders_tomorrow.date)">
         <MiniBars :points="bars" />
       </KpiCard>
-      <KpiCard tone="blue" label="Pelanggan" :value="String(data.customers)" hint="terdaftar lewat WhatsApp" />
+      <KpiCard tone="blue" label="Pelanggan" :value="String(data.customers)" :hint="`${data.subscriptions_active} langganan aktif, ${data.subscriptions_paused} dijeda`" />
       <KpiCard tone="pink" label="Saldo pelanggan" :value="rupiah(data.total_balance)" :hint="`Pendapatan tercatat ${rupiah(data.revenue_total)}`" />
     </div>
 

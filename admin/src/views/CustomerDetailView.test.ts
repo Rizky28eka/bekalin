@@ -5,7 +5,7 @@ import { flush, mockFetch } from '../test/helpers'
 import CustomerDetailView from './CustomerDetailView.vue'
 
 const detail = (balance: number) => ({
-  id: 7, name: 'Ani', phone: '6281200000001', address: null, balance, opted_out_reminders: false, ledger: [], orders: [],
+  id: 7, name: 'Ani', phone: '6281200000001', address: null, balance, opted_out_reminders: false, ledger: [], orders: [], subscriptions: [],
 })
 
 beforeEach(() => {

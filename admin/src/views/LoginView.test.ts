@@ -40,7 +40,7 @@ it('masuk berhasil membawa ke dasbor', async () => {
     'GET /auth/me': { status: 401, body: {} },
     'POST /auth/login': { body: { id: 1, username: 'rina', role: 'owner' } },
     'GET /dashboard': { body: {
-      customers: 0, total_balance: 0, revenue_total: 0, handed_over: 0, next_cutoff: '2026-12-09T18:00:00+07:00',
+      customers: 0, subscriptions_active: 0, subscriptions_paused: 0, total_balance: 0, revenue_total: 0, handed_over: 0, next_cutoff: '2026-12-09T18:00:00+07:00',
       next_cutoff_delivery_date: '2026-12-10',
       orders_tomorrow: { date: '2026-12-10', placed: 0, confirmed: 0, released: 0, skipped: 0, portions: 0 },
       portions_next_7_days: [],
